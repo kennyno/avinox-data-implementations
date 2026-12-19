@@ -246,7 +246,7 @@ fn extract_record(
         stroke_rate: first_metric(&["stroke_rate", "running_cadence"]),
         temperature: record_field(record, "temperature").and_then(number),
         timestamp: timestamp.map(format_timestamp),
-        torque: metric("torque"),
+        torque: first_metric(&["torque", "rider_torque"]),
         vertical_oscillation: metric("vertical_oscillation"),
         vertical_speed: metric("vertical_speed"),
         ..RawSample::default()
