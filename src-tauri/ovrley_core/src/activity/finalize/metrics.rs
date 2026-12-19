@@ -674,6 +674,42 @@ fn derive_lean_angle_series(
     lean
 }
 
+/// Below this speed the derived slope spikes, so a recorded grade is used alone.
+const GRADIENT_BLEND_LOW_KMH: f64 = 8.0;
+/// From this speed the derived slope is followed fully, within the tolerance below.
+const GRADIENT_BLEND_HIGH_KMH: f64 = 14.0;
+/// Largest departure, in percentage points, of the blended grade from the recorded one.
+const GRADIENT_BLEND_TOLERANCE: f64 = 5.0;
+
+/// Mixes a recorded grade, steady but averaged over many metres, with the centred
+/// derived slope, which follows short changes but spikes at low speed and on altitude
+/// noise. The derived slope's share rises with speed from `GRADIENT_BLEND_LOW_KMH` to
+/// `GRADIENT_BLEND_HIGH_KMH`, and it may move the result at most
+/// `GRADIENT_BLEND_TOLERANCE` points away from the recorded grade.
+fn blend_gradient(
+    recorded: &NumericSeries,
+    derived: &NumericSeries,
+    speed: &NumericSeries,
+) -> NumericSeries {
+    recorded
+        .iter()
+        .zip(derived)
+        .zip(speed)
+        .map(|((recorded, derived), speed)| {
+            let recorded = (*recorded)?;
+            let (Some(derived), Some(speed)) = (*derived, *speed) else {
+                return Some(recorded);
+            };
+            let share = ((speed * 3.6 - GRADIENT_BLEND_LOW_KMH)
+                / (GRADIENT_BLEND_HIGH_KMH - GRADIENT_BLEND_LOW_KMH))
+                .clamp(0.0, 1.0);
+            let departure =
+                (derived - recorded).clamp(-GRADIENT_BLEND_TOLERANCE, GRADIENT_BLEND_TOLERANCE);
+            Some(recorded + share * departure)
+        })
+        .collect()
+}
+
 /// Carries each recorded value forward over later gaps. Gaps before the first recorded
 /// value take that value. The series must contain at least one value.
 fn hold_recorded_gaps(series: &NumericSeries) -> NumericSeries {
@@ -880,10 +916,15 @@ pub fn derive_activity_metric_series(
     );
     // A recorded grade comes from the device's own altitude processing, which stays
     // plausible at walking pace, where the distance-window slope spikes. Devices leave it
-    // unrecorded while stopped, so the last riding value holds across those gaps.
+    // unrecorded while stopped, so the last riding value holds across those gaps. At
+    // riding speed the derived slope adds the short changes the recorded grade averages out.
     let gradient = if direct["gradient"].iter().any(Option::is_some) {
         MetricDescriptor {
-            series: MetricSeries::Numeric(hold_recorded_gaps(&direct["gradient"])),
+            series: MetricSeries::Numeric(blend_gradient(
+                &hold_recorded_gaps(&direct["gradient"]),
+                &derived_gradient,
+                &motion_speed,
+            )),
             source: MetricSource::Direct,
         }
     } else {
@@ -966,9 +1007,25 @@ ovrley_widgets::activity_input_columns!(direct_activity_columns);
 #[cfg(test)]
 mod tests {
     use super::{
-        derive_distance_to_home_series, derive_gauge_boost_pressure_series, derive_gradient_series,
-        derive_heading_series, derive_total_ascent_series, hold_recorded_gaps,
+        blend_gradient, derive_distance_to_home_series, derive_gauge_boost_pressure_series,
+        derive_gradient_series, derive_heading_series, derive_total_ascent_series,
+        hold_recorded_gaps,
     };
+
+    #[test]
+    fn derived_slope_joins_recorded_grade_with_speed_within_tolerance() {
+        // km/h: stopped, walking, halfway between the blend speeds, riding, riding.
+        let speed = [0.0, 8.0, 11.0, 20.0, 20.0]
+            .map(|kmh| Some(kmh / 3.6))
+            .to_vec();
+        let recorded = vec![Some(2.0); 5];
+        let derived = vec![Some(40.0), Some(40.0), Some(4.0), Some(5.0), Some(30.0)];
+        let blended = blend_gradient(&recorded, &derived, &speed)
+            .into_iter()
+            .map(|grade| (grade.unwrap() * 1e6).round() / 1e6)
+            .collect::<Vec<_>>();
+        assert_eq!(blended, vec![2.0, 2.0, 3.0, 5.0, 7.0]);
+    }
 
     #[test]
     fn recorded_values_hold_across_gaps() {
