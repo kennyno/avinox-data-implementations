@@ -118,6 +118,7 @@
         "calories",
         "aperture",
         "battery",
+        "total_torque",
         "motor_torque",
         "total_power",
         "assist_state",
@@ -1873,6 +1874,39 @@
       "current": true,
       "nameKey": "widgets.types.motor_torque.name",
       "shortNameKey": "widgets.types.motor_torque.shortName",
+      "supportedDisplayUnits": [
+        {
+          "value": "nm",
+          "label": "Nm",
+          "renderLabel": "NM"
+        }
+      ],
+      "formatter": "decimal",
+      "interpolation": "preserve",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-torque.svg"
+      },
+      "category": "cycling",
+      "defaults": {
+        "show_units": true,
+        "display_unit": "nm"
+      }
+    },
+    {
+      "type": "total_torque",
+      "plottable": true,
+      "activity": {
+        "column": {
+          "unit": "nm"
+        },
+        "sources": ["total_torque"],
+        "requires": []
+      },
+      "current": true,
+      "nameKey": "widgets.types.total_torque.name",
+      "shortNameKey": "widgets.types.total_torque.shortName",
       "supportedDisplayUnits": [
         {
           "value": "nm",

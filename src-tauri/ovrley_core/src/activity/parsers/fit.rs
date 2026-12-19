@@ -251,6 +251,7 @@ fn extract_record(
         timestamp: timestamp.map(format_timestamp),
         torque: first_metric(&["torque", "rider_torque"]),
         total_power: metric("total_power"),
+        total_torque: metric("total_torque"),
         vertical_oscillation: metric("vertical_oscillation"),
         vertical_speed: metric("vertical_speed"),
         ..RawSample::default()
