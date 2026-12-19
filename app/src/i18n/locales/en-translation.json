@@ -635,6 +635,7 @@
       "throttle_position": { "name": "Throttle Position", "shortName": "Throttle" },
       "time": { "name": "Time", "shortName": "Time" },
       "torque": { "name": "Torque", "shortName": "Torque" },
+      "battery": { "name": "Battery", "shortName": "Battery" },
       "total_ascent": { "name": "Total Ascent", "shortName": "Ascent" },
       "vertical_oscillation": { "name": "Vertical Oscillation", "shortName": "V. Osc." },
       "vertical_ratio": { "name": "Vertical Ratio", "shortName": "V. Ratio" },

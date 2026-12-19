@@ -208,6 +208,7 @@ fn extract_record(
         barometric_altitude: altitude
             .map(|(name, value)| required_number(name, value))
             .transpose()?,
+        battery: metric("battery"),
         calories: field(record, "calories")
             .map(|value| required_number("calories", value))
             .transpose()?,

@@ -406,6 +406,7 @@ pub(super) fn build_activity_columns(
         pace: empty(),
         vertical_speed: empty(),
         torque,
+        battery: empty(),
         stroke_rate: empty(),
         stride_length: empty(),
         vertical_oscillation: empty(),

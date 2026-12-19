@@ -117,6 +117,7 @@
         "barometric_altitude",
         "calories",
         "aperture",
+        "battery",
         "color_temperature",
         "core_temperature",
         "distance",
@@ -1758,6 +1759,38 @@
       "defaults": {
         "show_units": true,
         "display_unit": "nm"
+      }
+    },
+    {
+      "type": "battery",
+      "plottable": true,
+      "activity": {
+        "column": {
+          "unit": "percent"
+        },
+        "sources": ["battery"],
+        "requires": []
+      },
+      "current": true,
+      "nameKey": "widgets.types.battery.name",
+      "shortNameKey": "widgets.types.battery.shortName",
+      "supportedDisplayUnits": [
+        {
+          "value": "percent",
+          "label": "%"
+        }
+      ],
+      "formatter": "integer",
+      "interpolation": "hold",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-battery.svg"
+      },
+      "category": "cycling",
+      "defaults": {
+        "show_units": true,
+        "display_unit": "percent"
       }
     },
     {

@@ -393,6 +393,7 @@ fn build_activity_columns(sections: Sections, file_name: &str) -> CoreResult<Act
             layout.vertical_speed_to_meters_per_second(value)
         }),
         torque: empty(),
+        battery: empty(),
         stroke_rate: empty(),
         stride_length: empty(),
         vertical_oscillation: empty(),

@@ -635,6 +635,7 @@
       "throttle_position": { "name": "Posizione acceleratore", "shortName": "Acceleratore" },
       "time": { "name": "Tempo", "shortName": "Tempo" },
       "torque": { "name": "Coppia", "shortName": "Coppia" },
+      "battery": { "name": "Batteria", "shortName": "Batteria" },
       "total_ascent": { "name": "Dislivello positivo totale", "shortName": "Salita" },
       "vertical_oscillation": { "name": "Oscillazione verticale", "shortName": "Osc. verticale" },
       "vertical_ratio": { "name": "Rapporto verticale", "shortName": "Rapporto vert." },
