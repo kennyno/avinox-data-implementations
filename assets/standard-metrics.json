@@ -118,6 +118,7 @@
         "calories",
         "aperture",
         "battery",
+        "total_power",
         "assist_state",
         "color_temperature",
         "core_temperature",
@@ -1824,6 +1825,38 @@
       "defaults": {
         "show_units": false,
         "display_unit": "level"
+      }
+    },
+    {
+      "type": "total_power",
+      "plottable": true,
+      "activity": {
+        "column": {
+          "unit": "watts"
+        },
+        "sources": ["total_power"],
+        "requires": []
+      },
+      "current": true,
+      "nameKey": "widgets.types.total_power.name",
+      "shortNameKey": "widgets.types.total_power.shortName",
+      "supportedDisplayUnits": [
+        {
+          "value": "w",
+          "label": "W"
+        }
+      ],
+      "formatter": "integer",
+      "interpolation": "preserve",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-power.svg"
+      },
+      "category": "cycling",
+      "defaults": {
+        "show_units": true,
+        "display_unit": "w"
       }
     },
     {

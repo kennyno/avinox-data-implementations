@@ -636,6 +636,7 @@
       "time": { "name": "Tempo", "shortName": "Tempo" },
       "torque": { "name": "Coppia", "shortName": "Coppia" },
       "battery": { "name": "Batteria", "shortName": "Batteria" },
+      "total_power": { "name": "Potenza totale", "shortName": "Pot. totale" },
       "assist_state": { "name": "Livello assistenza", "shortName": "Assist." },
       "total_ascent": { "name": "Dislivello positivo totale", "shortName": "Salita" },
       "vertical_oscillation": { "name": "Oscillazione verticale", "shortName": "Osc. verticale" },

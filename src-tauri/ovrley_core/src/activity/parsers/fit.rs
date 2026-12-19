@@ -249,6 +249,7 @@ fn extract_record(
         temperature: record_field(record, "temperature").and_then(number),
         timestamp: timestamp.map(format_timestamp),
         torque: first_metric(&["torque", "rider_torque"]),
+        total_power: metric("total_power"),
         vertical_oscillation: metric("vertical_oscillation"),
         vertical_speed: metric("vertical_speed"),
         ..RawSample::default()
