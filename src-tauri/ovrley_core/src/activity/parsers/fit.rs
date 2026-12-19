@@ -49,6 +49,8 @@ const LEFT_RIGHT_BALANCE_MASK: i64 = 0x7F;
 const MESSAGE_INDEX_MASK: i64 = 0x0FFF;
 /// Producers that declare the signed temperature field as `uint8` share only this range with it.
 const UNSIGNED_TEMPERATURE_LIMIT: u8 = 127;
+/// Avinox motors record barometric air pressure in a `pressure` developer field in kilopascals.
+const KILOPASCALS_PER_BAR: f64 = 100.0;
 type SampleField = fn(&mut RawSample) -> &mut Option<f64>;
 
 /// Carried-forward dive readings: record field, divisor, and raw sample field.
@@ -204,7 +206,9 @@ fn extract_record(
         .find_map(|name| Some((*name, field(record, name)?)));
 
     Ok(RawSample {
-        air_pressure: metric("absolute_pressure"),
+        air_pressure: metric("absolute_pressure").or_else(|| {
+            kilopascal_field(record, "pressure").map(|pressure| pressure / KILOPASCALS_PER_BAR)
+        }),
         assist_state: metric("assist_state"),
         barometric_altitude: altitude
             .map(|(name, value)| required_number(name, value))
@@ -431,6 +435,17 @@ fn record_field<'a>(record: &'a FitDataRecord, name: &str) -> Option<&'a Value> 
         name != "temperature"
             || !matches!(value, Value::UInt8(value) if *value >= UNSIGNED_TEMPERATURE_LIMIT)
     })
+}
+
+/// Reads a field only when it declares kilopascals, so same-named fields in other units stay absent.
+fn kilopascal_field(message: &FitDataRecord, name: &str) -> Option<f64> {
+    message
+        .fields()
+        .iter()
+        .rev()
+        .find(|field| field.name() == name)
+        .filter(|field| field.units() == "kPa")
+        .and_then(|field| number(field.value()))
 }
 
 fn timestamp_field(message: &FitDataRecord, name: &str) -> Option<DateTime<Utc>> {
