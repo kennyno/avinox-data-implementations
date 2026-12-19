@@ -674,11 +674,26 @@ fn derive_lean_angle_series(
     lean
 }
 
+/// Carries each recorded value forward over later gaps. Gaps before the first recorded
+/// value take that value. The series must contain at least one value.
+fn hold_recorded_gaps(series: &NumericSeries) -> NumericSeries {
+    let mut held = series[series.iter().position(Option::is_some).unwrap()];
+    series
+        .iter()
+        .map(|value| {
+            if value.is_some() {
+                held = *value;
+            }
+            held
+        })
+        .collect()
+}
+
 /// Combines preferred and fallback series while preserving provenance.
 ///
-/// Some metrics prefer direct sensor values, while gradient intentionally
-/// prefers the standard derived path. The provenance logic follows that
-/// preference so coverage explains why a widget sees its final values.
+/// Most metrics prefer direct sensor values. A derived primary series, such as
+/// gradient without a recorded grade, sets `prefer_derived` so coverage explains
+/// why a widget sees its final values.
 fn combine_series(
     primary: &NumericSeries,
     fallback: &NumericSeries,
@@ -863,10 +878,18 @@ pub fn derive_activity_metric_series(
             },
         },
     );
-    map.insert(
-        "gradient".to_string(),
-        combine_series(&derived_gradient, &direct["gradient"], true),
-    );
+    // A recorded grade comes from the device's own altitude processing, which stays
+    // plausible at walking pace, where the distance-window slope spikes. Devices leave it
+    // unrecorded while stopped, so the last riding value holds across those gaps.
+    let gradient = if direct["gradient"].iter().any(Option::is_some) {
+        MetricDescriptor {
+            series: MetricSeries::Numeric(hold_recorded_gaps(&direct["gradient"])),
+            source: MetricSource::Direct,
+        }
+    } else {
+        combine_series(&derived_gradient, &null_series, true)
+    };
+    map.insert("gradient".to_string(), gradient);
     let heading = if columns.preserve_direct_metric_gaps.heading {
         select_series(&direct["heading"], &derived_heading)
     } else {
@@ -944,8 +967,23 @@ ovrley_widgets::activity_input_columns!(direct_activity_columns);
 mod tests {
     use super::{
         derive_distance_to_home_series, derive_gauge_boost_pressure_series, derive_gradient_series,
-        derive_heading_series, derive_total_ascent_series,
+        derive_heading_series, derive_total_ascent_series, hold_recorded_gaps,
     };
+
+    #[test]
+    fn recorded_values_hold_across_gaps() {
+        assert_eq!(
+            hold_recorded_gaps(&vec![None, Some(4.0), None, None, Some(-2.5), None]),
+            vec![
+                Some(4.0),
+                Some(4.0),
+                Some(4.0),
+                Some(4.0),
+                Some(-2.5),
+                Some(-2.5)
+            ]
+        );
+    }
 
     #[test]
     fn gauge_boost_logs_pass_through() {
