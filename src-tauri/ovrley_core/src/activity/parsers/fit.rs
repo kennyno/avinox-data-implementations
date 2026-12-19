@@ -53,9 +53,10 @@ const UNSIGNED_TEMPERATURE_LIMIT: u8 = 127;
 const KILOPASCALS_PER_BAR: f64 = 100.0;
 /// Product name in the `file_id` message of Avinox motor recordings.
 const AVINOX_PRODUCT: &str = "Avinox Ride Explorer";
-/// Avinox computes `grade` over the distance just ridden, so it trails the terrain
-/// by this many metres at any speed (measured against the altitude slope).
-const AVINOX_GRADE_TRAIL_METERS: f64 = 18.0;
+/// Avinox updates `grade` about every 20 m with the slope of the distance just ridden.
+/// Each update best matches the terrain this many metres before the sample that first
+/// carries it (measured against the altitude slope).
+const AVINOX_GRADE_TRAIL_METERS: f64 = 12.0;
 type SampleField = fn(&mut RawSample) -> &mut Option<f64>;
 
 /// Carried-forward dive readings: record field, divisor, and raw sample field.
@@ -137,7 +138,7 @@ pub fn extract_fit_activity(bytes: &[u8], file_name: &str) -> CoreResult<RawActi
     }
 
     if device_product == Some(AVINOX_PRODUCT) {
-        align_trailing_grade(&mut raw_samples, AVINOX_GRADE_TRAIL_METERS);
+        interpolate_trailing_grade(&mut raw_samples, AVINOX_GRADE_TRAIL_METERS);
     }
 
     Ok(RawActivity {
@@ -168,27 +169,31 @@ pub fn extract_fit_activity(bytes: &[u8], file_name: &str) -> CoreResult<RawActi
 }
 
 /// Decodes the data section of the first FIT file, never reading its trailing checksum.
-/// Moves a grade that trails the terrain by `trail_meters` back to where it was ridden:
-/// each sample takes the grade recorded at the first sample at least `trail_meters`
-/// further on. Samples without distance, and those at the end with no sample that far
-/// ahead, have no grade.
-fn align_trailing_grade(samples: &mut [RawSample], trail_meters: f64) {
-    let recorded = samples
-        .iter()
-        .map(|sample| (sample.distance, sample.gradient))
-        .collect::<Vec<_>>();
-    let mut ahead = 0;
-    for (index, sample) in samples.iter_mut().enumerate() {
-        sample.gradient = sample.distance.and_then(|distance| {
-            ahead = ahead.max(index);
-            while recorded.get(ahead).is_some_and(|(ahead_distance, _)| {
-                ahead_distance.map_or(true, |ahead_distance| {
-                    ahead_distance < distance + trail_meters
-                })
-            }) {
-                ahead += 1;
+/// Turns a grade that is updated every few metres and repeated in between into a
+/// continuous one. Each update is placed `trail_meters` before the sample that first
+/// carries it, and every sample takes the grade interpolated by distance between the
+/// updates around it. Samples without distance, and those outside the span of the
+/// updates, have no grade.
+fn interpolate_trailing_grade(samples: &mut [RawSample], trail_meters: f64) {
+    let mut updates = Vec::new();
+    let mut previous = None;
+    for sample in samples.iter() {
+        if sample.gradient != previous {
+            if let (Some(distance), Some(gradient)) = (sample.distance, sample.gradient) {
+                updates.push((distance - trail_meters, gradient));
             }
-            recorded.get(ahead).and_then(|(_, gradient)| *gradient)
+        }
+        previous = sample.gradient;
+    }
+    for sample in samples.iter_mut() {
+        sample.gradient = sample.distance.and_then(|distance| {
+            let after = updates.partition_point(|(position, _)| *position <= distance);
+            let (start, start_gradient) = *updates.get(after.checked_sub(1)?)?;
+            let (end, end_gradient) = *updates.get(after)?;
+            Some(
+                start_gradient
+                    + (end_gradient - start_gradient) * (distance - start) / (end - start),
+            )
         });
     }
 }
@@ -543,28 +548,33 @@ fn enum_json(value: &Value) -> Option<serde_json::Value> {
 
 #[cfg(test)]
 mod tests {
-    use super::align_trailing_grade;
+    use super::interpolate_trailing_grade;
     use crate::activity::schema::RawSample;
 
     #[test]
-    fn trailing_grade_moves_back_to_where_it_was_ridden() {
+    fn repeated_grade_updates_become_continuous() {
         let mut samples = [
-            (Some(0.0), Some(1.0)),
-            (Some(10.0), None),
-            (None, Some(3.0)),
-            (Some(20.0), Some(4.0)),
-            (Some(30.0), Some(5.0)),
+            (Some(0.0), Some(2.0)),
+            (Some(10.0), Some(2.0)),
+            (Some(20.0), Some(6.0)),
+            (None, Some(6.0)),
+            (Some(30.0), Some(6.0)),
+            (Some(40.0), Some(4.0)),
+            (Some(50.0), Some(4.0)),
         ]
         .map(|(distance, gradient)| RawSample {
             distance,
             gradient,
             ..RawSample::default()
         });
-        align_trailing_grade(&mut samples, 18.0);
+        interpolate_trailing_grade(&mut samples, 10.0);
         let gradients = samples
             .iter()
             .map(|sample| sample.gradient)
             .collect::<Vec<_>>();
-        assert_eq!(gradients, vec![Some(4.0), Some(5.0), None, None, None]);
+        assert_eq!(
+            gradients,
+            vec![Some(4.0), Some(6.0), Some(5.0), None, None, None, None]
+        );
     }
 }
