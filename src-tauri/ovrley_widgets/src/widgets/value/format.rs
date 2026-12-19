@@ -443,13 +443,15 @@ pub fn convert_standard_metric_value(
                 value
             }
         }
-        MetricKind::Distance | MetricKind::DistanceToHome => match display_unit.unwrap_or("km") {
-            "m" => value,
-            "mi" => value / 1609.344,
-            "ft" => value * 3.280_84,
-            "km" => value / 1000.0,
-            _ => unreachable!("distance unit validated at ingress"),
-        },
+        MetricKind::Distance | MetricKind::DistanceToHome | MetricKind::Odometer => {
+            match display_unit.unwrap_or("km") {
+                "m" => value,
+                "mi" => value / 1609.344,
+                "ft" => value * 3.280_84,
+                "km" => value / 1000.0,
+                _ => unreachable!("distance unit validated at ingress"),
+            }
+        }
         MetricKind::GForce => {
             if display_unit == Some("mps2") {
                 value * 9.806_65

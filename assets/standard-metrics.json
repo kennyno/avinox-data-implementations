@@ -118,6 +118,7 @@
         "calories",
         "aperture",
         "battery",
+        "odometer",
         "total_torque",
         "motor_torque",
         "total_power",
@@ -1925,6 +1926,56 @@
       "defaults": {
         "show_units": true,
         "display_unit": "nm"
+      }
+    },
+    {
+      "type": "odometer",
+      "plottable": true,
+      "activity": {
+        "column": {
+          "unit": "m"
+        },
+        "sources": ["odometer"],
+        "requires": []
+      },
+      "current": true,
+      "nameKey": "widgets.types.odometer.name",
+      "shortNameKey": "widgets.types.odometer.shortName",
+      "supportedDisplayUnits": [
+        {
+          "value": "m",
+          "label": "m",
+          "renderLabel": "M"
+        },
+        {
+          "value": "km",
+          "label": "km",
+          "renderLabel": "KM"
+        },
+        {
+          "value": "mi",
+          "label": "mi",
+          "renderLabel": "MI"
+        },
+        {
+          "value": "ft",
+          "label": "ft",
+          "renderLabel": "FT"
+        }
+      ],
+      "formatter": "decimal",
+      "maxDecimals": 2,
+      "interpolation": "linear",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-distance.svg"
+      },
+      "category": "cycling",
+      "defaults": {
+        "show_units": true,
+        "display_unit": "km",
+        "decimals": 1
       }
     },
     {

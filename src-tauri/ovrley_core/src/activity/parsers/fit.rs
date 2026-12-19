@@ -240,6 +240,7 @@ fn extract_record(
             .map(|value| value as f64),
         longitude: metric("position_long").map(|value| value * DEGREES_PER_SEMICIRCLE),
         motor_torque: metric("motor_torque"),
+        odometer: metric("odometer"),
         pace: metric("pace"),
         power: metric("power"),
         speed: field(record, "enhanced_speed")

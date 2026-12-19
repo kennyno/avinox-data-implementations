@@ -245,6 +245,7 @@ pub fn build_activity_columns(
         lean_angle: none(),
         vertical_speed: none(),
         torque: none(),
+        odometer: none(),
         total_torque: none(),
         motor_torque: none(),
         total_power: none(),

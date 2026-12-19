@@ -61,6 +61,7 @@ fn activity_for(series_key: &str, raw: Option<f64>) -> DenseActivityReport {
         "stride_length" => s.stride_length = series,
         "stroke_rate" => s.stroke_rate = series,
         "torque" => s.torque = series,
+        "odometer" => s.odometer = series,
         "vertical_speed" => s.vertical_speed = series,
         "vertical_oscillation" => s.vertical_oscillation = series,
         "altitude" => s.elevation = series,
@@ -278,6 +279,24 @@ fn torque_formats_as_nm() {
     );
     assert_eq!(value, "35.5");
     assert_eq!(unit, Some("NM".to_string()));
+}
+
+#[test]
+fn odometer_converts_metres_to_display_distance() {
+    for (display_unit, expected, label) in [("km", "52.4", "KM"), ("mi", "32.6", "MI")] {
+        let (value, unit) = format_parts(
+            "odometer",
+            "odometer",
+            Some(52_397.0),
+            &[
+                ("display_unit", format!("\"{display_unit}\"").as_str()),
+                ("decimals", "1"),
+                ("show_units", "true"),
+            ],
+        );
+        assert_eq!(value, expected);
+        assert_eq!(unit, Some(label.to_string()));
+    }
 }
 
 #[test]
