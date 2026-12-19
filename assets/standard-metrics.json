@@ -118,6 +118,7 @@
         "calories",
         "aperture",
         "battery",
+        "assist_state",
         "color_temperature",
         "core_temperature",
         "distance",
@@ -1791,6 +1792,38 @@
       "defaults": {
         "show_units": true,
         "display_unit": "percent"
+      }
+    },
+    {
+      "type": "assist_state",
+      "plottable": true,
+      "activity": {
+        "column": {
+          "unit": "level"
+        },
+        "sources": ["assist_state"],
+        "requires": []
+      },
+      "current": true,
+      "nameKey": "widgets.types.assist_state.name",
+      "shortNameKey": "widgets.types.assist_state.shortName",
+      "supportedDisplayUnits": [
+        {
+          "value": "level",
+          "label": "Level"
+        }
+      ],
+      "formatter": "integer",
+      "interpolation": "hold",
+      "unitsMode": "hidden",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-assist-state.svg"
+      },
+      "category": "cycling",
+      "defaults": {
+        "show_units": false,
+        "display_unit": "level"
       }
     },
     {

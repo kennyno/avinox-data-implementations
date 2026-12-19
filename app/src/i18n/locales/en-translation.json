@@ -636,6 +636,7 @@
       "time": { "name": "Time", "shortName": "Time" },
       "torque": { "name": "Torque", "shortName": "Torque" },
       "battery": { "name": "Battery", "shortName": "Battery" },
+      "assist_state": { "name": "Assist Level", "shortName": "Assist" },
       "total_ascent": { "name": "Total Ascent", "shortName": "Ascent" },
       "vertical_oscillation": { "name": "Vertical Oscillation", "shortName": "V. Osc." },
       "vertical_ratio": { "name": "Vertical Ratio", "shortName": "V. Ratio" },

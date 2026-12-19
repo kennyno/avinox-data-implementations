@@ -205,6 +205,7 @@ fn extract_record(
 
     Ok(RawSample {
         air_pressure: metric("absolute_pressure"),
+        assist_state: metric("assist_state"),
         barometric_altitude: altitude
             .map(|(name, value)| required_number(name, value))
             .transpose()?,
