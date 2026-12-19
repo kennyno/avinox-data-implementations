@@ -51,6 +51,11 @@ const MESSAGE_INDEX_MASK: i64 = 0x0FFF;
 const UNSIGNED_TEMPERATURE_LIMIT: u8 = 127;
 /// Avinox motors record barometric air pressure in a `pressure` developer field in kilopascals.
 const KILOPASCALS_PER_BAR: f64 = 100.0;
+/// Product name in the `file_id` message of Avinox motor recordings.
+const AVINOX_PRODUCT: &str = "Avinox Ride Explorer";
+/// Avinox computes `grade` over the distance just ridden, so it trails the terrain
+/// by this many metres at any speed (measured against the altitude slope).
+const AVINOX_GRADE_TRAIL_METERS: f64 = 18.0;
 type SampleField = fn(&mut RawSample) -> &mut Option<f64>;
 
 /// Carried-forward dive readings: record field, divisor, and raw sample field.
@@ -131,6 +136,10 @@ pub fn extract_fit_activity(bytes: &[u8], file_name: &str) -> CoreResult<RawActi
         );
     }
 
+    if device_product == Some(AVINOX_PRODUCT) {
+        align_trailing_grade(&mut raw_samples, AVINOX_GRADE_TRAIL_METERS);
+    }
+
     Ok(RawActivity {
         file_name: file_name.to_string(),
         file_format: "fit".to_string(),
@@ -159,6 +168,31 @@ pub fn extract_fit_activity(bytes: &[u8], file_name: &str) -> CoreResult<RawActi
 }
 
 /// Decodes the data section of the first FIT file, never reading its trailing checksum.
+/// Moves a grade that trails the terrain by `trail_meters` back to where it was ridden:
+/// each sample takes the grade recorded at the first sample at least `trail_meters`
+/// further on. Samples without distance, and those at the end with no sample that far
+/// ahead, have no grade.
+fn align_trailing_grade(samples: &mut [RawSample], trail_meters: f64) {
+    let recorded = samples
+        .iter()
+        .map(|sample| (sample.distance, sample.gradient))
+        .collect::<Vec<_>>();
+    let mut ahead = 0;
+    for (index, sample) in samples.iter_mut().enumerate() {
+        sample.gradient = sample.distance.and_then(|distance| {
+            ahead = ahead.max(index);
+            while recorded.get(ahead).is_some_and(|(ahead_distance, _)| {
+                ahead_distance.map_or(true, |ahead_distance| {
+                    ahead_distance < distance + trail_meters
+                })
+            }) {
+                ahead += 1;
+            }
+            recorded.get(ahead).and_then(|(_, gradient)| *gradient)
+        });
+    }
+}
+
 fn decode_messages(bytes: &[u8]) -> CoreResult<Vec<FitDataRecord>> {
     let parse_error = |error: fitparser::Error| {
         CoreError::Activity(format!("The FIT file could not be parsed: {error}"))
@@ -504,5 +538,33 @@ fn enum_json(value: &Value) -> Option<serde_json::Value> {
         value => number(value)
             .filter(|number| *number != 0.0)
             .map(|number| json!(number as i64)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::align_trailing_grade;
+    use crate::activity::schema::RawSample;
+
+    #[test]
+    fn trailing_grade_moves_back_to_where_it_was_ridden() {
+        let mut samples = [
+            (Some(0.0), Some(1.0)),
+            (Some(10.0), None),
+            (None, Some(3.0)),
+            (Some(20.0), Some(4.0)),
+            (Some(30.0), Some(5.0)),
+        ]
+        .map(|(distance, gradient)| RawSample {
+            distance,
+            gradient,
+            ..RawSample::default()
+        });
+        align_trailing_grade(&mut samples, 18.0);
+        let gradients = samples
+            .iter()
+            .map(|sample| sample.gradient)
+            .collect::<Vec<_>>();
+        assert_eq!(gradients, vec![Some(4.0), Some(5.0), None, None, None]);
     }
 }
