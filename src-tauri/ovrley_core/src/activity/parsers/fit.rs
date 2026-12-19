@@ -222,7 +222,6 @@ fn extract_record(
         distance: metric("distance"),
         elapsed_seconds,
         elevation: altitude.and_then(|(_, value)| number(value)),
-        engine_power: metric("motor_power"),
         g_force: first_metric(&["g_force", "gforce"]),
         gear_position: ["gear_ratio", "gear", "front_gear"]
             .iter()
@@ -243,6 +242,7 @@ fn extract_record(
             .and_then(|value| masked_flag_value(value, LEFT_RIGHT_BALANCE_MASK))
             .map(|value| value as f64),
         longitude: metric("position_long").map(|value| value * DEGREES_PER_SEMICIRCLE),
+        motor_power: metric("motor_power"),
         motor_torque: metric("motor_torque"),
         odometer: metric("odometer"),
         pace: metric("pace"),

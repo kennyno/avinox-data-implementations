@@ -636,6 +636,7 @@
       "time": { "name": "Time", "shortName": "Time" },
       "torque": { "name": "Torque", "shortName": "Torque" },
       "battery": { "name": "Battery", "shortName": "Battery" },
+      "motor_power": { "name": "Motor Power", "shortName": "Mot. Power" },
       "odometer": { "name": "Odometer", "shortName": "Odometer" },
       "total_torque": { "name": "Total Torque", "shortName": "Tot. Torque" },
       "motor_torque": { "name": "Motor Torque", "shortName": "Mot. Torque" },

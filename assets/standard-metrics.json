@@ -118,6 +118,7 @@
         "calories",
         "aperture",
         "battery",
+        "motor_power",
         "odometer",
         "total_torque",
         "motor_torque",
@@ -1976,6 +1977,38 @@
         "show_units": true,
         "display_unit": "km",
         "decimals": 1
+      }
+    },
+    {
+      "type": "motor_power",
+      "plottable": true,
+      "activity": {
+        "column": {
+          "unit": "watts"
+        },
+        "sources": ["motor_power"],
+        "requires": []
+      },
+      "current": true,
+      "nameKey": "widgets.types.motor_power.name",
+      "shortNameKey": "widgets.types.motor_power.shortName",
+      "supportedDisplayUnits": [
+        {
+          "value": "w",
+          "label": "W"
+        }
+      ],
+      "formatter": "integer",
+      "interpolation": "preserve",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-power.svg"
+      },
+      "category": "cycling",
+      "defaults": {
+        "show_units": true,
+        "display_unit": "w"
       }
     },
     {

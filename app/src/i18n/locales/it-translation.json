@@ -636,6 +636,7 @@
       "time": { "name": "Tempo", "shortName": "Tempo" },
       "torque": { "name": "Coppia", "shortName": "Coppia" },
       "battery": { "name": "Batteria", "shortName": "Batteria" },
+      "motor_power": { "name": "Potenza motore e-bike", "shortName": "Pot. e-bike" },
       "odometer": { "name": "Contachilometri", "shortName": "Contakm" },
       "total_torque": { "name": "Coppia totale", "shortName": "Coppia tot." },
       "motor_torque": { "name": "Coppia motore", "shortName": "Coppia mot." },
