@@ -239,6 +239,7 @@ fn extract_record(
             .and_then(|value| masked_flag_value(value, LEFT_RIGHT_BALANCE_MASK))
             .map(|value| value as f64),
         longitude: metric("position_long").map(|value| value * DEGREES_PER_SEMICIRCLE),
+        motor_torque: metric("motor_torque"),
         pace: metric("pace"),
         power: metric("power"),
         speed: field(record, "enhanced_speed")

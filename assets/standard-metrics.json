@@ -118,6 +118,7 @@
         "calories",
         "aperture",
         "battery",
+        "motor_torque",
         "total_power",
         "assist_state",
         "color_temperature",
@@ -1857,6 +1858,39 @@
       "defaults": {
         "show_units": true,
         "display_unit": "w"
+      }
+    },
+    {
+      "type": "motor_torque",
+      "plottable": true,
+      "activity": {
+        "column": {
+          "unit": "nm"
+        },
+        "sources": ["motor_torque"],
+        "requires": []
+      },
+      "current": true,
+      "nameKey": "widgets.types.motor_torque.name",
+      "shortNameKey": "widgets.types.motor_torque.shortName",
+      "supportedDisplayUnits": [
+        {
+          "value": "nm",
+          "label": "Nm",
+          "renderLabel": "NM"
+        }
+      ],
+      "formatter": "decimal",
+      "interpolation": "preserve",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-torque.svg"
+      },
+      "category": "cycling",
+      "defaults": {
+        "show_units": true,
+        "display_unit": "nm"
       }
     },
     {
