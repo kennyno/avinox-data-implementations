@@ -220,6 +220,12 @@
       "area_completed_opacity": 46,
       "area_remaining_opacity": 38,
       "area_gradient": false,
+      "coloring": "solid",
+      "grade_bands": [
+        { "from": -100, "color": "#5aa9e6" },
+        { "from": 0, "color": "#4caf50" }
+      ],
+      "grade_color_area": true,
       "marker_variant": "single",
       "marker_variant_diameter": 40,
       "marker_size": 5,

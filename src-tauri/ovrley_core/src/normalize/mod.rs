@@ -11,7 +11,7 @@ use ovrley_widgets::model::scene::{
 };
 use ovrley_widgets::model::telemetry::{mode_activity, widget_telemetry, ActivitySeries};
 use ovrley_widgets::widgets::{
-    altitude_tape::validation::TapeSource, backdrop::validation::ValidatedBackdrop, elevation::validation::ValidatedElevationPlot,
+    altitude_tape::validation::TapeSource, backdrop::validation::ValidatedBackdrop, elevation::{grade::ElevationColoring, validation::ValidatedElevationPlot},
     diving_profile::validation::ValidatedDivingProfile,
     rolling_chart::validation::ValidatedRollingChart,
     g_force::validation::GForceAxis, label::validation::ValidatedLabel,
@@ -126,6 +126,14 @@ impl ValidatedRenderConfig {
         }
         if !self.elevation_plots.is_empty() {
             requirements.include_widget("elevation");
+        }
+        // Grade coloring paints the profile from the finalized grade series.
+        if self
+            .elevation_plots
+            .iter()
+            .any(|plot| matches!(plot.coloring, ElevationColoring::Grade { .. }))
+        {
+            requirements.include_widget("gradient");
         }
         if !self.diving_profiles.is_empty() {
             requirements.include_widget("diving_profile");

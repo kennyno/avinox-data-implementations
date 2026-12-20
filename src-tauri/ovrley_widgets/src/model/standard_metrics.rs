@@ -31,6 +31,7 @@ pub enum StandardMetricFormatterKind {
     Elevation,
     LapTimer,
     Splits,
+    Climb,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

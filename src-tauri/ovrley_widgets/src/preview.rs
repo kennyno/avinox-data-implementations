@@ -427,6 +427,18 @@ impl PreviewSession {
                     &self.fonts,
                 )?,
             )),
+            WidgetRequest::Climb(origin) => Ok(ResizeUpdate::Climb(
+                crate::widgets::climb::interaction::resize_climb(
+                    origin.widget,
+                    origin.scene,
+                    factor,
+                    request.fixed,
+                    request.point,
+                    self.activity.as_ref(),
+                    request.second,
+                    &self.fonts,
+                )?,
+            )),
             WidgetRequest::Value(origin) => Ok(ResizeUpdate::Value(
                 crate::widgets::value::interaction::resize_value(
                     crate::widgets::value::interaction::ResizeRequest {
@@ -484,6 +496,9 @@ impl PreviewSession {
                 widget.invalidate_activity();
             }
             if let PreviewWidget::SplitsRun(widget) = widget {
+                widget.invalidate_activity();
+            }
+            if let PreviewWidget::Climb(widget) = widget {
                 widget.invalidate_activity();
             }
             if let PreviewWidget::Gauge(widget) = widget {
@@ -602,6 +617,9 @@ impl PreviewSession {
                     widget.render(self.activity.as_ref(), second, &self.fonts)?
                 }
                 PreviewWidget::SplitsRun(widget) => {
+                    widget.render(self.activity.as_ref(), second, &self.fonts)?
+                }
+                PreviewWidget::Climb(widget) => {
                     widget.render(self.activity.as_ref(), second, &self.fonts)?
                 }
                 PreviewWidget::Gauge(widget) => {

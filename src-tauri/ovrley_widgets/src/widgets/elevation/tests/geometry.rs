@@ -11,7 +11,21 @@
 //! - Elevation data range not stored or mismatched with source data
 //! - Elapsed fractions not parallel to progress values in output
 
-use super::super::{geometry::ElevationGeometry, validation::ValidatedElevationPlot};
+use super::super::{
+    geometry::ElevationGeometry,
+    grade::{ElevationColoring, GradeBand},
+    sampling::ProfileSample,
+    validation::ValidatedElevationPlot,
+};
+
+fn sample(progress01: f32, elevation: f64, elapsed_fraction: f32) -> ProfileSample {
+    ProfileSample {
+        progress01,
+        elevation,
+        elapsed_fraction,
+        grade: None,
+    }
+}
 
 /// Builds a minimal `NormalizedElevationPlot` for testing.
 ///
@@ -40,6 +54,7 @@ fn minimal_plot() -> ValidatedElevationPlot {
         area_completed_color: "#00ff00".into(),
         area_completed_opacity: 0.5,
         area_gradient: false,
+        coloring: ElevationColoring::Solid,
         marker_variant: crate::widgets::plot_marker::MarkerVariant::Single,
         marker_variant_diameter: 0.0,
         marker_size: 8.0,
@@ -62,12 +77,12 @@ fn geometry_has_elapsed_fractions_parallel_to_progress() {
     let plot = minimal_plot();
     // 10 points: linear progress 0..1, linear elevation 100..200,
     // elapsed fractions 0.0, 0.1, ..., 0.9
-    let raw_points: Vec<(f32, f64, f32)> = (0..10)
+    let raw_points: Vec<ProfileSample> = (0..10)
         .map(|i| {
             let progress = i as f32 / 9.0;
             let elevation = 100.0 + i as f64 * 10.0;
             let elapsed = i as f32 / 9.0;
-            (progress, elevation, elapsed)
+            sample(progress, elevation, elapsed)
         })
         .collect();
 
@@ -97,12 +112,12 @@ fn geometry_has_elapsed_fractions_parallel_to_progress() {
 fn geometry_elevation_data_range_matches_source() {
     let plot = minimal_plot();
     // Elevation ranges from 50.0 to 150.0
-    let raw_points: Vec<(f32, f64, f32)> = (0..20)
+    let raw_points: Vec<ProfileSample> = (0..20)
         .map(|i| {
             let progress = i as f32 / 19.0;
             let elevation = 50.0 + i as f64 * (100.0 / 19.0);
             let elapsed = i as f32 / 19.0;
-            (progress, elevation, elapsed)
+            sample(progress, elevation, elapsed)
         })
         .collect();
 
@@ -123,12 +138,12 @@ fn geometry_elevation_data_range_matches_source() {
 fn geometry_elapsed_fractions_bounded_0_1() {
     let plot = minimal_plot();
     // Elapsed fractions that span a full 0..1 range
-    let raw_points: Vec<(f32, f64, f32)> = (0..15)
+    let raw_points: Vec<ProfileSample> = (0..15)
         .map(|i| {
             let progress = i as f32 / 14.0;
             let elevation = 1000.0 + i as f64;
             let elapsed = i as f32 / 14.0;
-            (progress, elevation, elapsed)
+            sample(progress, elevation, elapsed)
         })
         .collect();
 
@@ -140,4 +155,58 @@ fn geometry_elapsed_fractions_bounded_0_1() {
             "elapsed_fraction {frac} out of [0, 1] range"
         );
     }
+}
+
+#[test]
+fn solid_geometry_has_no_grade_runs() {
+    let samples: Vec<ProfileSample> = (0..10)
+        .map(|i| ProfileSample {
+            grade: Some(8.0),
+            ..sample(i as f32 / 9.0, i as f64, i as f32 / 9.0)
+        })
+        .collect();
+
+    let geometry = ElevationGeometry::new(&minimal_plot(), 1.0, &samples).unwrap();
+
+    assert!(geometry.grade_runs.is_empty());
+}
+
+#[test]
+fn grade_geometry_splits_the_profile_into_band_runs() {
+    let plot = ValidatedElevationPlot {
+        coloring: ElevationColoring::Grade {
+            bands: vec![
+                GradeBand {
+                    from: -100.0,
+                    color: "#0000ff".into(),
+                },
+                GradeBand {
+                    from: 0.0,
+                    color: "#00ff00".into(),
+                },
+                GradeBand {
+                    from: 6.0,
+                    color: "#ff0000".into(),
+                },
+            ],
+            color_area: true,
+        },
+        ..minimal_plot()
+    };
+    // Flat for the first half, steep for the second; both halves are far wider than the minimum run.
+    let samples: Vec<ProfileSample> = (0..=100)
+        .map(|i| ProfileSample {
+            grade: Some(if i < 50 { 1.0 } else { 9.0 }),
+            ..sample(i as f32 / 100.0, i as f64, i as f32 / 100.0)
+        })
+        .collect();
+
+    let geometry = ElevationGeometry::new(&plot, 1.0, &samples).unwrap();
+
+    // 4 px columns on a 400 px plot, averaged two columns either side: the steep band starts
+    // once most of a column's window is steep, just past the halfway mark.
+    let bands: Vec<_> = geometry.grade_runs.iter().map(|run| run.band).collect();
+    assert_eq!(bands, vec![Some(1), Some(2)]);
+    assert_eq!(geometry.grade_runs[0].start, 0.0);
+    assert!((geometry.grade_runs[1].start - 0.51).abs() < 1e-6);
 }

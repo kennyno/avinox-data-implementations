@@ -43,6 +43,7 @@ macro_rules! activity_columns {
             #[serde(default)] course: Vec<(Option<f64>, Option<f64>)>,
             #[serde(default)] sample_course_points: Vec<(Option<f64>, Option<f64>)>,
             #[serde(default)] sample_distance_progress: Vec<f64>,
+            #[serde(default)] climbs: Vec<crate::widgets::climb::detect::Climb>,
             #[serde(flatten)] lap_timing: crate::widgets::lap_timer::sampling::LapTiming,
         }
         impl NumericActivity for PreviewActivity {
@@ -119,6 +120,7 @@ impl NumericColumn {
 pub struct ActivitySampler {
     pub(crate) diving: crate::widgets::diving_profile::sampling::DivingActivity,
     pub(crate) elevation: crate::widgets::elevation::sampling::ElevationActivity,
+    climb: crate::widgets::climb::track::ClimbTrack,
     pub(crate) route: crate::widgets::route::sampling::RouteActivity,
     pub(crate) time: crate::widgets::time::sampling::TimeSampler,
     pub(crate) timezone: Option<chrono_tz::Tz>,
@@ -178,11 +180,19 @@ impl ActivitySampler {
             &activity.barometric_altitude,
             &activity.elevation,
         );
+        let climb = crate::widgets::climb::track::ClimbTrack::new(
+            activity.climbs.clone(),
+            times,
+            &activity.distance,
+            profile,
+            &activity.gradient,
+        );
         let elevation = crate::widgets::elevation::sampling::ElevationActivity::new(
             times,
             profile,
             preferred,
             &activity.sample_distance_progress,
+            &activity.gradient,
             activity.trim_end_seconds,
         );
         let mut columns = HashMap::new();
@@ -277,6 +287,7 @@ impl ActivitySampler {
         let mut sampler = Self {
             diving,
             elevation,
+            climb,
             route,
             time,
             timezone,
@@ -298,6 +309,11 @@ impl ActivitySampler {
         };
         sampler.select_laps(Vec::new())?;
         Ok(sampler)
+    }
+
+    /// The activity's climbs and the profile samples that draw them.
+    pub fn climb_track(&self) -> &crate::widgets::climb::track::ClimbTrack {
+        &self.climb
     }
 
     pub fn gauge_range(&self, metric: MetricKind) -> (f64, f64) {

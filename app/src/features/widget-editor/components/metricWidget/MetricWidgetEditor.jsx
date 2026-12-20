@@ -22,6 +22,7 @@ import LeanAngleDisplaySection from './LeanAngleDisplaySection'
 import GForceWidgetEditor from '../GForceWidgetEditor'
 import LapTimerDisplaySection from './LapTimerDisplaySection'
 import SplitsRunDisplaySection from './SplitsRunDisplaySection'
+import ClimbDisplaySection from './ClimbDisplaySection'
 import { useTranslation } from 'react-i18next'
 
 /**
@@ -42,6 +43,7 @@ const DISPLAY_SECTION = {
   g_force: GForceWidgetEditor,
   lap_timer: LapTimerDisplaySection,
   splits_run: SplitsRunDisplaySection,
+  climb: ClimbDisplaySection,
 }
 
 /**

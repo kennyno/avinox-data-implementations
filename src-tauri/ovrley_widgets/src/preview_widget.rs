@@ -46,6 +46,7 @@ use skia_safe::Canvas;
 use std::sync::Arc;
 
 use crate::widgets::altitude_tape::preview::{AltitudeTapeSample, PreviewAltitudeTape};
+use crate::widgets::climb::{format::ClimbContent, preview::PreviewClimb};
 use crate::widgets::diving_profile::{config::DivingProfileConfig, preview::PreviewDivingProfile};
 use crate::widgets::elevation::{config::ElevationPlotConfig, preview::PreviewElevation};
 use crate::widgets::g_force::preview::PreviewGForce;
@@ -100,6 +101,7 @@ pub enum FrameKey {
     Gauge(GaugeFrameState),
     LapTimer(LapTimerContent),
     SplitsRun(SplitsContent),
+    Climb(ClimbContent),
     Parts(MetricDisplayParts),
     /// Retained geometry identity and marker progress.
     Route(usize, f32),
@@ -162,6 +164,7 @@ pub enum WidgetRequest {
     GForce(ValueRequest),
     LapTimer(ValueRequest),
     SplitsRun(ValueRequest),
+    Climb(ValueRequest),
     HeadingTape(ValueRequest),
     HeadingCompass(ValueRequest),
     HeartZones(ValueRequest),
@@ -251,6 +254,8 @@ impl<'de> Deserialize<'de> for WidgetRequest {
                 Self::LapTimer(request)
             } else if metric == MetricKind::SplitsRun {
                 Self::SplitsRun(request)
+            } else if metric == MetricKind::Climb {
+                Self::Climb(request)
             } else if metric == MetricKind::LeanAngle
                 && request.widget.display_type == crate::model::types::DisplayType::LeanAngle
             {
@@ -304,6 +309,7 @@ pub enum PreviewWidget {
     GForce(PreviewGForce),
     LapTimer(PreviewLapTimer),
     SplitsRun(PreviewSplitsRun),
+    Climb(PreviewClimb),
     HeadingTape(PreviewHeading),
     HeadingCompass(PreviewHeadingCompass),
     HeartZones(PreviewHeartZones),
@@ -376,6 +382,11 @@ impl PreviewWidget {
                 raster_scale,
             )?)),
             WidgetRequest::SplitsRun(request) => Ok(Self::SplitsRun(PreviewSplitsRun::new(
+                request.widget,
+                request.scene,
+                raster_scale,
+            )?)),
+            WidgetRequest::Climb(request) => Ok(Self::Climb(PreviewClimb::new(
                 request.widget,
                 request.scene,
                 raster_scale,
@@ -511,6 +522,11 @@ impl PreviewWidget {
                 ValidatedValue::SplitsRun(widget) => Self::SplitsRun(
                     PreviewSplitsRun::from_validated(widget.clone(), scene.clone(), host),
                 ),
+                ValidatedValue::Climb(widget) => Self::Climb(PreviewClimb::from_validated(
+                    widget.clone(),
+                    scene.clone(),
+                    host,
+                )),
             },
         })
     }
@@ -548,6 +564,7 @@ impl PreviewWidget {
             Self::GForce(widget) => FrameKey::GForce(widget.frame_key(activity, second)),
             Self::LapTimer(widget) => FrameKey::LapTimer(widget.frame_key(activity, second)?),
             Self::SplitsRun(widget) => FrameKey::SplitsRun(widget.frame_key(activity, second)),
+            Self::Climb(widget) => FrameKey::Climb(widget.frame_key(activity, second)),
             Self::HeadingTape(widget) => FrameKey::Sample(widget.frame_key(activity, second)),
             Self::HeadingCompass(widget) => FrameKey::Sample(widget.frame_key(activity, second)),
             Self::HeartZones(widget) => FrameKey::Sample(widget.frame_key(activity, second)),
@@ -573,6 +590,7 @@ impl PreviewWidget {
             Self::GForce(widget) => &widget.pixels,
             Self::LapTimer(widget) => &widget.pixels,
             Self::SplitsRun(widget) => &widget.pixels,
+            Self::Climb(widget) => &widget.pixels,
             Self::HeadingTape(widget) => &widget.pixels,
             Self::HeadingCompass(widget) => &widget.pixels,
             Self::HeartZones(widget) => &widget.pixels,
@@ -596,6 +614,7 @@ impl PreviewWidget {
             Self::GForce(widget) => &widget.geometry,
             Self::LapTimer(widget) => &widget.geometry,
             Self::SplitsRun(widget) => &widget.geometry,
+            Self::Climb(widget) => &widget.geometry,
             Self::HeadingTape(widget) => &widget.geometry,
             Self::HeadingCompass(widget) => &widget.geometry,
             Self::HeartZones(widget) => &widget.geometry,
@@ -626,6 +645,7 @@ impl PreviewWidget {
             Self::GForce(widget) => widget.layout_bounds(activity, second, fonts),
             Self::LapTimer(widget) => widget.layout_bounds(activity, second, fonts),
             Self::SplitsRun(widget) => widget.layout_bounds(activity, second, fonts),
+            Self::Climb(widget) => widget.layout_bounds(activity, second, fonts),
             Self::HeadingTape(widget) => Ok(widget.layout_bounds(activity, second)),
             Self::HeadingCompass(widget) => widget.layout_bounds(activity, second, fonts),
             Self::HeartZones(widget) => Ok(widget.layout_bounds()),
@@ -674,6 +694,7 @@ impl PreviewWidget {
             Self::GForce(widget) => widget.draw(canvas, activity, second, fonts),
             Self::LapTimer(widget) => widget.draw(canvas, activity, second, fonts),
             Self::SplitsRun(widget) => widget.draw(canvas, activity, second, fonts),
+            Self::Climb(widget) => widget.draw(canvas, activity, second, fonts),
             Self::HeadingTape(widget) => Ok(widget.draw(canvas, activity, second)),
             Self::HeadingCompass(widget) => widget.draw(canvas, activity, second, fonts),
             Self::HeartZones(widget) => Ok(widget.draw(canvas, activity, second)),
@@ -699,6 +720,7 @@ impl PreviewWidget {
             Self::GForce(widget) => widget.bounds,
             Self::LapTimer(widget) => widget.bounds,
             Self::SplitsRun(widget) => widget.bounds,
+            Self::Climb(widget) => widget.bounds,
             Self::HeadingTape(widget) => widget.bounds,
             Self::HeadingCompass(widget) => widget.bounds,
             Self::HeartZones(widget) => widget.bounds,
@@ -722,6 +744,7 @@ impl PreviewWidget {
             Self::GForce(widget) => widget.revision,
             Self::LapTimer(widget) => widget.revision,
             Self::SplitsRun(widget) => widget.revision,
+            Self::Climb(widget) => widget.revision,
             Self::HeadingTape(widget) => widget.revision,
             Self::HeadingCompass(widget) => widget.revision,
             Self::HeartZones(widget) => widget.revision,
@@ -769,6 +792,7 @@ pub enum ResizeUpdate {
     GForce(crate::widgets::g_force::interaction::ResizeUpdate),
     LapTimer(crate::widgets::lap_timer::interaction::ResizeUpdate),
     SplitsRun(crate::widgets::splits_run::interaction::ResizeUpdate),
+    Climb(crate::widgets::climb::interaction::ResizeUpdate),
     HeadingTape(crate::widgets::heading::interaction::ResizeUpdate),
     HeadingCompass(crate::widgets::heading_compass::interaction::ResizeUpdate),
     HeartZones(crate::widgets::heart_zones::interaction::ResizeUpdate),

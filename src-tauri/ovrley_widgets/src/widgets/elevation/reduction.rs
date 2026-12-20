@@ -4,7 +4,40 @@
 /// Smooths using a Savitzky-Golay kernel, downsamples via even spacing, then
 /// applies RDP in screen space to produce geometry that preserves the visual
 /// profile shape with fewer points.
-use crate::rdp::simplify_rdp_indices;
+use super::sampling::ProfileSample;
+use crate::{rdp::simplify_rdp_indices, widgets::diving_profile::sampling::DepthSample};
+
+/// What reduction reads from a profile sample; elevation and depth profiles share it.
+pub trait ReducibleSample: Copy {
+    fn progress01(&self) -> f32;
+    /// Vertical value in meters: altitude for elevation, depth for diving.
+    fn value(&self) -> f64;
+    fn elapsed_fraction(&self) -> f32;
+}
+
+impl ReducibleSample for ProfileSample {
+    fn progress01(&self) -> f32 {
+        self.progress01
+    }
+    fn value(&self) -> f64 {
+        self.elevation
+    }
+    fn elapsed_fraction(&self) -> f32 {
+        self.elapsed_fraction
+    }
+}
+
+impl ReducibleSample for DepthSample {
+    fn progress01(&self) -> f32 {
+        self.0
+    }
+    fn value(&self) -> f64 {
+        self.1
+    }
+    fn elapsed_fraction(&self) -> f32 {
+        self.2
+    }
+}
 
 /// Elevation sample selected for geometry reduction.
 #[derive(Clone, Copy)]
@@ -16,22 +49,20 @@ pub struct ReducedElevationPoint {
 }
 
 /// Reduces dense elevation samples before screen-space projection.
-pub fn downsample_elevation_points(
-    points: &[(f32, f64, f32)],
+pub fn downsample_elevation_points<S: ReducibleSample>(
+    points: &[S],
     target_count: usize,
 ) -> Vec<ReducedElevationPoint> {
     if points.len() <= target_count || target_count < 3 {
         return points
             .iter()
             .enumerate()
-            .map(
-                |(index, (progress01, elevation, elapsed_fraction))| ReducedElevationPoint {
-                    progress01: *progress01,
-                    elevation: *elevation,
-                    elapsed_fraction: *elapsed_fraction,
-                    preserve: index == 0 || index + 1 == points.len(),
-                },
-            )
+            .map(|(index, sample)| ReducedElevationPoint {
+                progress01: sample.progress01(),
+                elevation: sample.value(),
+                elapsed_fraction: sample.elapsed_fraction(),
+                preserve: index == 0 || index + 1 == points.len(),
+            })
             .collect();
     }
 
@@ -85,7 +116,7 @@ fn mark_vertical_segments(points: &mut [ReducedElevationPoint]) {
 ///
 /// Savitzky-Golay coefficients smooth noisy GPS elevation while preserving
 /// overall profile shape better than a simple moving average.
-fn smooth_elevation_points(points: &[(f32, f64, f32)]) -> Vec<ReducedElevationPoint> {
+fn smooth_elevation_points<S: ReducibleSample>(points: &[S]) -> Vec<ReducedElevationPoint> {
     const COEFFICIENTS: [f64; 11] = [
         -36.0, 9.0, 44.0, 69.0, 84.0, 89.0, 84.0, 69.0, 44.0, 9.0, -36.0,
     ];
@@ -94,7 +125,7 @@ fn smooth_elevation_points(points: &[(f32, f64, f32)]) -> Vec<ReducedElevationPo
     points
         .iter()
         .enumerate()
-        .map(|(index, (progress01, elevation, elapsed_fraction))| {
+        .map(|(index, sample)| {
             let mut total = 0.0f64;
             let mut coefficient_total = 0.0f64;
 
@@ -103,7 +134,7 @@ fn smooth_elevation_points(points: &[(f32, f64, f32)]) -> Vec<ReducedElevationPo
                 if neighbor_index < 0 || neighbor_index >= points.len() as isize {
                     continue;
                 }
-                let neighbor_value = points[neighbor_index as usize].1;
+                let neighbor_value = points[neighbor_index as usize].value();
                 if !neighbor_value.is_finite() {
                     continue;
                 }
@@ -112,15 +143,15 @@ fn smooth_elevation_points(points: &[(f32, f64, f32)]) -> Vec<ReducedElevationPo
             }
 
             let smoothed_elevation = if coefficient_total.abs() <= f64::EPSILON {
-                *elevation
+                sample.value()
             } else {
                 total / coefficient_total
             };
 
             ReducedElevationPoint {
-                progress01: *progress01,
+                progress01: sample.progress01(),
                 elevation: smoothed_elevation,
-                elapsed_fraction: *elapsed_fraction,
+                elapsed_fraction: sample.elapsed_fraction(),
                 preserve: index == 0 || index + 1 == points.len(),
             }
         })

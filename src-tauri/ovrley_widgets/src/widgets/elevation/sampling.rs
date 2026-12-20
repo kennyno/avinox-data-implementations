@@ -3,14 +3,27 @@ use crate::interpolation::interpolate_points;
 use crate::widgets::route::sampling::RouteWindow;
 use std::sync::Arc;
 
+/// One profile sample: where it sits along the plot, its altitude, and its grade.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProfileSample {
+    pub progress01: f32,
+    pub elevation: f64,
+    pub elapsed_fraction: f32,
+    /// Finalized grade in percent; absent where the source has none or the series was not loaded.
+    pub grade: Option<f64>,
+}
+
 pub struct ElevationActivity {
     times: Vec<f64>,
+    /// Grade aligned with `times`; empty when no plot colors by grade, so it was not loaded.
+    grades: Vec<Option<f64>>,
+    grade_points: Vec<(f64, f64)>,
     preferred: Vec<(f64, f64)>,
     elevation_range: Option<(f64, f64)>,
     preferred_values: Vec<Option<f64>>,
     profile: Vec<(f64, f64)>,
     progress: Vec<(f64, f64)>,
-    full: Arc<Vec<(f32, f64, f32)>>,
+    full: Arc<Vec<ProfileSample>>,
     pub end: f64,
     duration: f64,
 }
@@ -21,6 +34,7 @@ impl ElevationActivity {
         profile: &[Option<f64>],
         preferred: &[Option<f64>],
         progress: &[f64],
+        grades: &[Option<f64>],
         end: f64,
     ) -> Self {
         let numeric = |values: &[Option<f64>]| {
@@ -33,6 +47,28 @@ impl ElevationActivity {
                 })
                 .collect::<Vec<_>>()
         };
+        let grade_at = |index: usize| {
+            grades
+                .get(index)
+                .copied()
+                .flatten()
+                .filter(|v| v.is_finite())
+        };
+        let profile_grades = (0..times.len())
+            .filter(|&index| {
+                profile
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .is_some_and(f64::is_finite)
+            })
+            .map(grade_at)
+            .collect::<Vec<_>>();
+        let grade_points = times
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &time)| grade_at(index).map(|grade| (time, grade)))
+            .collect();
         let profile = numeric(profile);
         let preferred_values = preferred.to_vec();
         let preferred = numeric(preferred);
@@ -60,19 +96,21 @@ impl ElevationActivity {
         let full = Arc::new(
             profile
                 .iter()
-                .map(|&(time, elevation)| {
-                    (
-                        interpolate_points(&progress, time)
-                            .unwrap_or(0.0)
-                            .clamp(0.0, 1.0) as f32,
-                        elevation,
-                        (time / duration).clamp(0.0, 1.0) as f32,
-                    )
+                .zip(profile_grades)
+                .map(|(&(time, elevation), grade)| ProfileSample {
+                    progress01: interpolate_points(&progress, time)
+                        .unwrap_or(0.0)
+                        .clamp(0.0, 1.0) as f32,
+                    elevation,
+                    elapsed_fraction: (time / duration).clamp(0.0, 1.0) as f32,
+                    grade,
                 })
                 .collect(),
         );
         Self {
             times: times.to_vec(),
+            grades: grades.to_vec(),
+            grade_points,
             preferred,
             elevation_range,
             preferred_values,
@@ -84,7 +122,7 @@ impl ElevationActivity {
         }
     }
 
-    pub fn samples(&self, window: Option<RouteWindow>) -> Arc<Vec<(f32, f64, f32)>> {
+    pub fn samples(&self, window: Option<RouteWindow>) -> Arc<Vec<ProfileSample>> {
         let Some(window) = window else {
             return self.full.clone();
         };
@@ -102,7 +140,8 @@ impl ElevationActivity {
                 .iter()
                 .enumerate()
                 .filter_map(|(i, &time)| {
-                    let elevation = if i == 0 || i + 1 == times.len() {
+                    let boundary = i == 0 || i + 1 == times.len();
+                    let elevation = if boundary {
                         interpolate_points(&self.preferred, time)
                     } else {
                         self.preferred_values
@@ -111,17 +150,27 @@ impl ElevationActivity {
                             .flatten()
                             .filter(|v| v.is_finite())
                     }?;
+                    let grade = if boundary {
+                        interpolate_points(&self.grade_points, time)
+                    } else {
+                        self.grades
+                            .get(start + i - 1)
+                            .copied()
+                            .flatten()
+                            .filter(|v| v.is_finite())
+                    };
                     let progress = span
                         .and_then(|(a, b)| {
                             interpolate_points(&self.progress, time).map(|v| (v - a) / (b - a))
                         })
                         .unwrap_or(i as f64 / (times.len() - 1) as f64);
-                    Some((
-                        progress.clamp(0.0, 1.0) as f32,
+                    Some(ProfileSample {
+                        progress01: progress.clamp(0.0, 1.0) as f32,
                         elevation,
-                        ((time - window.start) / (window.end - window.start)).clamp(0.0, 1.0)
-                            as f32,
-                    ))
+                        elapsed_fraction: ((time - window.start) / (window.end - window.start))
+                            .clamp(0.0, 1.0) as f32,
+                        grade,
+                    })
                 })
                 .collect(),
         )

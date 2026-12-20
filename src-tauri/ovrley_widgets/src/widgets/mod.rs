@@ -1,6 +1,7 @@
 //! Widget implementations grouped by family.
 pub mod altitude_tape;
 pub mod backdrop;
+pub mod climb;
 pub mod diving_profile;
 pub mod elevation;
 pub mod g_force;

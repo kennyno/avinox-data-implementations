@@ -1,6 +1,7 @@
 //! Shared cached remaining profile, completed area, marker and upright labels.
 use super::{
     geometry::{ElevationFrameState, ElevationGeometry},
+    grade::{band_shader, ElevationColoring, GradeBand, GradeRun},
     label::{ElevationLabel, LabelRun},
     validation::ValidatedElevationPlot,
 };
@@ -18,8 +19,8 @@ use crate::{
     },
 };
 use skia_safe::{
-    gradient, path_utils, BlurStyle, Canvas, ClipOp, Color4f, MaskFilter, Matrix, Paint, Path,
-    PathBuilder, Point, Rect, TileMode,
+    gradient, path_utils, shaders, BlendMode, BlurStyle, Canvas, ClipOp, Color, Color4f,
+    MaskFilter, Matrix, Paint, Path, PathBuilder, Point, Rect, Shader, TileMode,
 };
 use std::sync::{Arc, Mutex};
 
@@ -84,25 +85,86 @@ fn fill_paint(color: &str, opacity: f32) -> Paint {
     paint
 }
 
+/// Grade bands painted along the plot's x axis, which `width` spans in layout pixels.
+struct GradeFill<'a> {
+    runs: &'a [GradeRun],
+    bands: &'a [GradeBand],
+    width: f32,
+}
+
+impl<'a> GradeFill<'a> {
+    /// Present only in grade mode with runs to paint; the placeholder profile has none.
+    fn new(
+        config: &'a ValidatedElevationPlot,
+        geometry: &'a ElevationGeometry,
+        width: f32,
+    ) -> Option<Self> {
+        match &config.coloring {
+            ElevationColoring::Grade { bands, .. } if !geometry.grade_runs.is_empty() => {
+                Some(Self {
+                    runs: &geometry.grade_runs,
+                    bands,
+                    width,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn shader(&self, fallback: &str) -> WidgetResult<Shader> {
+        band_shader(self.runs, self.bands, fallback, self.width)
+    }
+}
+
+/// Profile line; grade mode paints it by band, keeping the paint's opacity.
+fn line_paint(
+    color: &str,
+    width: f32,
+    opacity: f32,
+    grade: Option<&GradeFill>,
+) -> WidgetResult<Paint> {
+    let mut paint = stroke_paint(color, width, opacity);
+    if let Some(grade) = grade {
+        paint.set_shader(grade.shader(color)?);
+    }
+    Ok(paint)
+}
+
 /// Area fill; the optional gradient fades from full fill opacity at the plot top to
-/// transparent at the plot bottom, in rotated local plot coordinates.
-fn area_paint(color: &str, opacity: f32, gradient_height: Option<f32>) -> WidgetResult<Paint> {
+/// transparent at the plot bottom, in rotated local plot coordinates. Grade mode
+/// paints the fill by band and fades it the same way.
+fn area_paint(
+    color: &str,
+    opacity: f32,
+    gradient_height: Option<f32>,
+    grade: Option<&GradeFill>,
+) -> WidgetResult<Paint> {
     let mut paint = fill_paint(color, opacity);
-    if let Some(height) = gradient_height {
-        let top = parse_color(color, 1.0);
-        let colors = [Color4f::from(top), Color4f::from(top.with_a(0))];
-        let gradient = gradient::Gradient::new(
-            gradient::Colors::new(&colors, None, TileMode::Clamp, None),
-            gradient::Interpolation::default(),
-        );
-        let shader =
-            gradient::shaders::linear_gradient(((0.0, 0.0), (0.0, height)), &gradient, None)
-                .ok_or_else(|| {
-                    WidgetError::Render("unable to prepare elevation area gradient".into())
-                })?;
+    let shader = match (grade, gradient_height) {
+        (None, None) => None,
+        (None, Some(height)) => Some(fade_shader(parse_color(color, 1.0), height)?),
+        (Some(grade), None) => Some(grade.shader(color)?),
+        (Some(grade), Some(height)) => Some(shaders::blend(
+            BlendMode::DstIn,
+            grade.shader(color)?,
+            fade_shader(Color::WHITE, height)?,
+        )),
+    };
+    if let Some(shader) = shader {
         paint.set_shader(shader);
     }
     Ok(paint)
+}
+
+/// Vertical fade from `top` at the plot top to transparent at its bottom.
+fn fade_shader(top: Color, height: f32) -> WidgetResult<Shader> {
+    let colors = [Color4f::from(top), Color4f::from(top.with_a(0))];
+    let gradient = gradient::Gradient::new(
+        gradient::Colors::new(&colors, None, TileMode::Clamp, None),
+        gradient::Interpolation::default(),
+    );
+    gradient::shaders::linear_gradient(((0.0, 0.0), (0.0, height)), &gradient, None)
+        .ok_or_else(|| WidgetError::Render("unable to prepare elevation area gradient".into()))
 }
 
 fn stroke_outline(path: &Path, paint: &Paint) -> WidgetResult<Path> {
@@ -310,16 +372,28 @@ impl ElevationLayout {
         let matrix = Matrix::scale((scale[0], scale[1]));
         let path = paths.0.with_transform(&matrix);
         let area = paths.1.with_transform(&matrix);
-        let remaining_line = stroke_paint(
+        let grade = GradeFill::new(&config, &geometry, geometry.key.width * scale[0]);
+        let area_grade = grade.as_ref().filter(|_| {
+            matches!(
+                config.coloring,
+                ElevationColoring::Grade {
+                    color_area: true,
+                    ..
+                }
+            )
+        });
+        let remaining_line = line_paint(
             &config.remaining_line_color,
             stroke,
             config.remaining_line_opacity * scene.opacity,
-        );
-        let completed_line = stroke_paint(
+            grade.as_ref(),
+        )?;
+        let completed_line = line_paint(
             &config.completed_line_color,
             (config.completed_line_width * scene.scale).max(1.0),
             config.completed_line_opacity * scene.opacity,
-        );
+            grade.as_ref(),
+        )?;
         let completed_area_clip = Arc::new(Mutex::new(stroke_outline(&path, &completed_line)?));
         let area_gradient_height = config.area_gradient.then_some(config.height * scene.scale);
         let remaining = StaticRaster::new(
@@ -341,6 +415,7 @@ impl ElevationLayout {
                         &config.area_remaining_color,
                         config.area_remaining_opacity * scene.opacity,
                         area_gradient_height,
+                        area_grade,
                     )?,
                 );
                 canvas.restore();
@@ -360,12 +435,13 @@ impl ElevationLayout {
                 Ok(())
             },
         )?;
-        drop(paths);
         let completed_area = area_paint(
             &config.area_completed_color,
             config.area_completed_opacity * scene.opacity,
             area_gradient_height,
+            area_grade,
         )?;
+        drop(paths);
         let marker = elevation_marker(&config, &scene);
         Ok(Self {
             config,

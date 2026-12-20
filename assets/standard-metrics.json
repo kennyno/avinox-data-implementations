@@ -150,6 +150,10 @@
         "stroke_rate",
         "stride_length",
         "total_ascent",
+        "climb_distance_remaining",
+        "climb_ascent_remaining",
+        "climb_grade_remaining",
+        "climb_progress",
         "torque",
         "throttle_position",
         "vertical_oscillation",
@@ -285,6 +289,39 @@
           "label_font": "font_text",
           "label_color": "color_text"
         },
+        "geometryFields": ["x", "y"]
+      },
+      "climb": {
+        "labelKey": "widgets.displayTypes.climb",
+        "icon": { "source": "shared", "assetFile": "widget-elevation.svg" },
+        "layoutMode": "intrinsic",
+        "defaults": {
+          "font_size": 30,
+          "label": "CLIMB",
+          "next_label": "NEXT CLIMB",
+          "label_font": "Arial.ttf",
+          "label_font_size": 18,
+          "label_color": "#ffffff",
+          "between_climbs": "next",
+          "unit_system": "metric",
+          "profile_width": 320,
+          "profile_height": 100,
+          "remaining_opacity": 0.45,
+          "grade_bands": [
+            { "from": -100, "color": "#d63cc8" },
+            { "from": -16, "color": "#7b3fc8" },
+            { "from": -12, "color": "#2f5fe0" },
+            { "from": -8, "color": "#1fb8c4" },
+            { "from": -4, "color": "#9edcf5" },
+            { "from": 0, "color": "#4caf50" },
+            { "from": 3, "color": "#ffd23f" },
+            { "from": 6, "color": "#ff8c42" },
+            { "from": 9, "color": "#e63946" },
+            { "from": 12, "color": "#8b0a1a" }
+          ]
+        },
+        "geometryBindings": {},
+        "globalBindings": { "label_font": "font_text", "label_color": "color_text" },
         "geometryFields": ["x", "y"]
       },
       "heading_tape": {
@@ -1134,6 +1171,120 @@
         "decimals": 1,
         "show_full_ascent": true
       },
+      "displayTypes": ["text", "linear"]
+    },
+    {
+      "type": "climb_distance_remaining",
+      "activity": {
+        "column": {
+          "input": false,
+          "rawSample": false,
+          "unit": "m"
+        },
+        "sources": ["climb_distance_remaining"],
+        "requires": ["elevation", "barometric_altitude"]
+      },
+      "current": true,
+      "nameKey": "widgets.types.climb_distance_remaining.name",
+      "shortNameKey": "widgets.types.climb_distance_remaining.shortName",
+      "supportedDisplayUnits": [
+        { "value": "m", "label": "m", "renderLabel": "M" },
+        { "value": "km", "label": "km", "renderLabel": "KM" },
+        { "value": "mi", "label": "mi", "renderLabel": "MI" },
+        { "value": "ft", "label": "ft", "renderLabel": "FT" }
+      ],
+      "formatter": "distance",
+      "maxDecimals": 2,
+      "interpolation": "linear",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-distance.svg"
+      },
+      "category": "cycling",
+      "defaults": { "show_units": true, "display_unit": "km" },
+      "displayTypes": ["text", "linear"]
+    },
+    {
+      "type": "climb_ascent_remaining",
+      "activity": {
+        "column": {
+          "input": false,
+          "rawSample": false,
+          "unit": "m"
+        },
+        "sources": ["climb_ascent_remaining"],
+        "requires": ["elevation", "barometric_altitude"]
+      },
+      "current": true,
+      "nameKey": "widgets.types.climb_ascent_remaining.name",
+      "shortNameKey": "widgets.types.climb_ascent_remaining.shortName",
+      "supportedDisplayUnits": [
+        { "value": "m", "label": "m", "renderLabel": "M" },
+        { "value": "ft", "label": "ft", "renderLabel": "FT" }
+      ],
+      "formatter": "elevation",
+      "maxDecimals": 2,
+      "interpolation": "linear",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-arrow-up-narrow-wide.svg"
+      },
+      "category": "cycling",
+      "defaults": { "show_units": true, "display_unit": "m" },
+      "displayTypes": ["text", "linear"]
+    },
+    {
+      "type": "climb_grade_remaining",
+      "activity": {
+        "column": {
+          "input": false,
+          "rawSample": false,
+          "unit": "percent"
+        },
+        "sources": ["climb_grade_remaining"],
+        "requires": ["elevation", "barometric_altitude"]
+      },
+      "current": true,
+      "nameKey": "widgets.types.climb_grade_remaining.name",
+      "shortNameKey": "widgets.types.climb_grade_remaining.shortName",
+      "supportedDisplayUnits": [{ "value": "percent", "label": "%", "renderLabel": "%" }],
+      "formatter": "decimal",
+      "interpolation": "linear",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-vertical-speed.svg"
+      },
+      "category": "cycling",
+      "defaults": { "show_units": true, "display_unit": "percent", "decimals": 1 },
+      "displayTypes": ["text", "linear"]
+    },
+    {
+      "type": "climb_progress",
+      "activity": {
+        "column": {
+          "input": false,
+          "rawSample": false,
+          "unit": "percent"
+        },
+        "sources": ["climb_progress"],
+        "requires": ["elevation", "barometric_altitude"]
+      },
+      "current": true,
+      "nameKey": "widgets.types.climb_progress.name",
+      "shortNameKey": "widgets.types.climb_progress.shortName",
+      "supportedDisplayUnits": [{ "value": "percent", "label": "%", "renderLabel": "%" }],
+      "formatter": "integer",
+      "interpolation": "linear",
+      "unitsMode": "selectable",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-splits-run.svg"
+      },
+      "category": "cycling",
+      "defaults": { "show_units": true, "display_unit": "percent" },
       "displayTypes": ["text", "linear"]
     },
     {
@@ -2684,6 +2835,31 @@
         "display_type": "splits_run"
       },
       "displayTypes": ["splits_run"]
+    },
+    {
+      "type": "climb",
+      "activity": {
+        "sources": [],
+        "requires": ["distance"]
+      },
+      "current": true,
+      "nameKey": "widgets.types.climb.name",
+      "shortNameKey": "widgets.types.climb.shortName",
+      "supportedDisplayUnits": [],
+      "formatter": "climb",
+      "unitsMode": "hidden",
+      "icon": {
+        "source": "custom",
+        "assetFile": "widget-altitude.svg"
+      },
+      "category": "cycling",
+      "contentAlignment": false,
+      "defaults": {
+        "show_units": false,
+        "display_unit": "none",
+        "display_type": "climb"
+      },
+      "displayTypes": ["climb"]
     }
   ],
   "widgetDefaults": {

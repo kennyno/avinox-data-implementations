@@ -15,6 +15,8 @@ use ovrley_core::activity::schema::{DenseActivityReport, DenseSeriesReport, Pars
 use ovrley_core::normalize::ValidatedSceneConfig;
 use ovrley_widgets::widgets::elevation::{
     geometry::{build_elevation_completed_points, ElevationGeometry},
+    grade::ElevationColoring,
+    sampling::ProfileSample,
     validation::ValidatedElevationPlot,
 };
 use std::collections::BTreeMap;
@@ -103,6 +105,10 @@ fn minimal_activity() -> ParsedActivity {
         stroke_rate: Vec::new(),
         torque: Vec::new(),
         motor_power: Vec::new(),
+        climb_distance_remaining: Vec::new(),
+        climb_ascent_remaining: Vec::new(),
+        climb_grade_remaining: Vec::new(),
+        climb_progress: Vec::new(),
         odometer: Vec::new(),
         total_torque: Vec::new(),
         motor_torque: Vec::new(),
@@ -132,6 +138,7 @@ fn minimal_activity() -> ParsedActivity {
         best_lap_time_seconds: None,
         lap_durations_seconds: Vec::new(),
         lap_durations_best_so_far_seconds: Vec::new(),
+        climbs: Vec::new(),
         extra: BTreeMap::new(),
     }
 }
@@ -184,6 +191,10 @@ fn minimal_dense_activity() -> DenseActivityReport {
             stroke_rate: vec![None; 3],
             torque: vec![None; 3],
             motor_power: vec![None; 3],
+            climb_distance_remaining: vec![None; 3],
+            climb_ascent_remaining: vec![None; 3],
+            climb_grade_remaining: vec![None; 3],
+            climb_progress: vec![None; 3],
             odometer: vec![None; 3],
             total_torque: vec![None; 3],
             motor_torque: vec![None; 3],
@@ -223,7 +234,12 @@ fn vertical_segment_geometry() -> ElevationGeometry {
     let mut geometry = ElevationGeometry::new(
         &minimal_plot(),
         1.0,
-        &[(0.5, 100.0, 0.0), (0.5, 100.0, 0.5), (0.5, 100.0, 1.0)],
+        &[0.0, 0.5, 1.0].map(|elapsed_fraction| ProfileSample {
+            progress01: 0.5,
+            elevation: 100.0,
+            elapsed_fraction,
+            grade: None,
+        }),
     )
     .unwrap();
     geometry.elevation_data_range = Some((100.0, 300.0));
@@ -413,6 +429,7 @@ fn minimal_plot() -> ValidatedElevationPlot {
         area_completed_color: "#00ff00".into(),
         area_completed_opacity: 0.5,
         area_gradient: false,
+        coloring: ElevationColoring::Solid,
         marker_variant: ovrley_widgets::widgets::plot_marker::MarkerVariant::Single,
         marker_variant_diameter: 0.0,
         marker_size: 8.0,

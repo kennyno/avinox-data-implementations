@@ -29,6 +29,7 @@ use crate::widgets::{
     lap_timer::validation::ValidatedLapTimer,
     lean_angle::validation::ValidatedLeanAngleWidget,
     splits_run::validation::ValidatedSplitsRun,
+    climb::validation::ValidatedClimb,
     time::validation::ValidatedTimeValue,
 };
 use serde::{Deserialize, Serialize};
@@ -488,6 +489,7 @@ pub enum ValidatedValue {
     GForce(ValidatedGForceWidget),
     LapTimer(ValidatedLapTimer),
     SplitsRun(ValidatedSplitsRun),
+    Climb(ValidatedClimb),
 }
 
 impl ValidatedValue {
@@ -505,6 +507,7 @@ impl ValidatedValue {
             Self::GForce(_) => MetricKind::GForce,
             Self::LapTimer(_) => MetricKind::LapTimer,
             Self::SplitsRun(_) => MetricKind::SplitsRun,
+            Self::Climb(_) => MetricKind::Climb,
         }
     }
 
@@ -523,6 +526,7 @@ impl ValidatedValue {
             Self::GForce(_) => DisplayType::GForce,
             Self::LapTimer(_) => DisplayType::LapTimer,
             Self::SplitsRun(_) => DisplayType::SplitsRun,
+            Self::Climb(_) => DisplayType::Climb,
         }
     }
 

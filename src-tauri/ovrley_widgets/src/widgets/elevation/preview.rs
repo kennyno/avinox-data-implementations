@@ -4,6 +4,7 @@ use super::{
     geometry::{ElevationFrameState, ElevationGeometry, GeometryKey},
     interaction::{anchored_update, resize_elevation, ResizeUpdate},
     layout::ElevationLayout,
+    sampling::ProfileSample,
     validation::{validate_elevation_plot, ValidatedElevationPlot},
 };
 use crate::{
@@ -31,7 +32,7 @@ pub struct PreviewElevation {
     window: Option<RouteWindow>,
     preview_duration: f64,
     preview_raster_scale: PreviewRasterScale,
-    samples: Option<Arc<Vec<(f32, f64, f32)>>>,
+    samples: Option<Arc<Vec<ProfileSample>>>,
     pub prepared_geometry: Option<Arc<ElevationGeometry>>,
     placeholder_geometry: Option<Arc<ElevationGeometry>>,
     layout: Option<ElevationLayout>,

@@ -90,6 +90,7 @@ impl ParsedActivity {
             elevation_profile_series(&self.sample_elevations, &self.elevation),
             preferred_elevation_series(&self.barometric_altitude, &self.elevation),
             &self.sample_distance_progress,
+            &self.gradient,
             self.trim_end_seconds,
         )
     }

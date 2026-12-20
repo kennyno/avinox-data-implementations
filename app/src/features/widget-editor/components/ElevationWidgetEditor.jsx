@@ -6,6 +6,7 @@ import { Mountain, Palette } from 'lucide-react'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { ColorField, NumberField, SelectField, SliderField, ToggleField } from './widgetFormControls'
 import { DimensionsSection } from './widgetEditorSections'
+import GradeBandsSection from './GradeBandsSection'
 import PlotMarkerSection from './PlotMarkerSection'
 import { getThemeColor } from '@/lib/color-utils'
 import { Label } from '@/components/ui/label'
@@ -221,6 +222,7 @@ export default function ElevationWidgetEditor({ widget, updateWidgetData, update
           </div>
         </div>
       </div>
+      <GradeBandsSection widget={widget} updateWidgetData={updateWidgetData} />
       <PlotMarkerSection
         widget={widget}
         updateWidgetData={updateWidgetData}

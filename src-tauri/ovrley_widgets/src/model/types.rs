@@ -64,6 +64,8 @@ pub enum DisplayType {
     LapTimer,
     #[serde(rename = "splits_run")]
     SplitsRun,
+    #[serde(rename = "climb")]
+    Climb,
 }
 
 impl DisplayType {
@@ -83,6 +85,7 @@ impl DisplayType {
             DisplayType::GForce => "g_force",
             DisplayType::LapTimer => "lap_timer",
             DisplayType::SplitsRun => "splits_run",
+            DisplayType::Climb => "climb",
         }
     }
 }
@@ -142,6 +145,7 @@ impl<'de> Deserialize<'de> for DisplayType {
                 "g_force" => Ok(DisplayType::GForce),
                 "lap_timer" => Ok(DisplayType::LapTimer),
                 "splits_run" => Ok(DisplayType::SplitsRun),
+                "climb" => Ok(DisplayType::Climb),
                 _ => Ok(DisplayType::default()),
             },
             _ => Ok(DisplayType::default()),

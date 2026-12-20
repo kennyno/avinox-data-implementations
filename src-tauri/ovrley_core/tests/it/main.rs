@@ -13,6 +13,7 @@ mod arc_gauge_tests;
 mod backdrop_contract_tests;
 mod batch_render_tests;
 mod cancellation_tests;
+mod climb_tests;
 mod codec_detect_tests;
 mod commands_tests;
 mod composite_profile_tests;

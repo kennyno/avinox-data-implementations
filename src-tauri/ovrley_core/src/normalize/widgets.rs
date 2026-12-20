@@ -26,6 +26,7 @@ use ovrley_widgets::widgets::{
     label::validation::validate_label,
     lap_timer::validation::validate_lap_timer,
     splits_run::validation::validate_splits_run,
+    climb::validation::validate_climb,
     lean_angle::validation::validate_lean_angle,
     map::{
         config::MapConfig,
@@ -120,6 +121,9 @@ fn validate_render_value(
             .map_err(Into::into),
         (MetricKind::SplitsRun, _) => validate_splits_run(value, index)
             .map(ValidatedValue::SplitsRun)
+            .map_err(Into::into),
+        (MetricKind::Climb, _) => validate_climb(value, index)
+            .map(ValidatedValue::Climb)
             .map_err(Into::into),
         (MetricKind::Time, DisplayType::Text) => validate_time_value(value, index)
             .map(ValidatedValue::TimeText)

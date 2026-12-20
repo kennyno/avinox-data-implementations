@@ -189,7 +189,7 @@ function normalizeValue(value = {}, globalDefaults) {
       throw new Error(`Invalid renumber_laps: ${String(withDefaults.renumber_laps)}`)
     }
   }
-  if (type === 'lap_timer' || type === 'splits_run') {
+  if (type === 'lap_timer' || type === 'splits_run' || type === 'climb') {
     const display = DISPLAY_TYPE_DEFINITIONS[withDefaults.display_type]
     if (value.label_font === undefined) withDefaults.label_font = globalDefaults?.font_text || display.defaults.label_font
     if (value.label_color === undefined) withDefaults.label_color = globalDefaults?.color_text || display.defaults.label_color

@@ -293,6 +293,9 @@ fn format_validated_standard_metric_parts(
         Some(StandardMetricFormatterKind::Splits) => {
             unreachable!("splits_run must use the dedicated splits renderer")
         }
+        Some(StandardMetricFormatterKind::Climb) => {
+            unreachable!("climb must use the dedicated climb renderer")
+        }
         None => "--".to_string(),
     };
 

@@ -18,7 +18,7 @@ use crate::activity::finalize::gap::{
     build_distance_series, build_progress_series, insert_idle_gap_samples, skipped_gap_debug,
 };
 use crate::activity::finalize::metrics::{
-    build_metric_coverage, derive_activity_metric_series, MetricCoverage, MetricDescriptor,
+    build_metric_coverage, derive_activity_metric_series, derive_climb_metric_series, MetricCoverage, MetricDescriptor,
     MetricSeries,
 };
 use crate::activity::finalize::smoothing::{
@@ -37,6 +37,7 @@ use ovrley_widgets::model::telemetry::{
     ActivitySeries, ACTIVITY_COVERAGE_SOURCES, CORE_ACTIVITY_ATTRIBUTES,
     EXTENDED_ACTIVITY_ATTRIBUTES,
 };
+use ovrley_widgets::widgets::climb::detect::detect_climbs;
 use ovrley_widgets::widgets::elevation::sampling::preferred_elevation_series;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -226,6 +227,11 @@ fn finalize_columns_with_debug(
         &elapsed_series,
         columns,
     );
+    let climbs = detect_climbs(&distance_series, &elevation_profile_series);
+    metric_series_map.extend(
+        derive_climb_metric_series(&climbs, &distance_series, &elevation_profile_series)
+            .map(|(name, descriptor)| (name.to_string(), descriptor)),
+    );
     apply_metric_smoothing(
         &mut metric_series_map,
         &elapsed_series,
@@ -337,6 +343,7 @@ fn finalize_columns_with_debug(
         best_lap_time_seconds: lap_timing.best_lap_time_seconds,
         lap_durations_seconds: lap_timing.lap_durations_seconds,
         lap_durations_best_so_far_seconds: lap_timing.lap_durations_best_so_far_seconds,
+        climbs: climbs,
         extra: extra,
     });
 

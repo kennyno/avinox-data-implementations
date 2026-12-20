@@ -1,9 +1,11 @@
 //! Prepared profile vectors. Resizing reuses them until the gesture commits.
 use super::{
+    grade::{grade_runs, ElevationColoring, GradeRun, GRADE_COLUMN_PX, GRADE_SMOOTHING_COLUMNS},
     reduction::{
         downsample_elevation_points, project_elevation_points, project_single_elevation_y,
         simplify_elevation_samples,
     },
+    sampling::ProfileSample,
     validation::ValidatedElevationPlot,
 };
 use crate::error::{WidgetError, WidgetResult};
@@ -17,6 +19,8 @@ pub struct GeometryKey {
     y_scale: f32,
     tolerance: f32,
     density: f32,
+    /// Band thresholds in grade mode; runs are rebuilt when they change.
+    grade_thresholds: Option<Vec<f32>>,
 }
 
 impl GeometryKey {
@@ -27,6 +31,12 @@ impl GeometryKey {
             y_scale: config.y_scale,
             tolerance: config.simplify_tolerance_px,
             density: config.target_density,
+            grade_thresholds: match &config.coloring {
+                ElevationColoring::Solid => None,
+                ElevationColoring::Grade { bands, .. } => {
+                    Some(bands.iter().map(|band| band.from).collect())
+                }
+            },
         }
     }
 }
@@ -42,6 +52,8 @@ pub struct ElevationGeometry {
     pub simplification: String,
     pub point_bounds: Rect,
     pub paths: Mutex<(Path, Path)>,
+    /// Grade-band runs along the plot; empty in solid mode and for the placeholder.
+    pub grade_runs: Vec<GradeRun>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,7 +69,7 @@ impl ElevationGeometry {
     pub fn new(
         config: &ValidatedElevationPlot,
         scale: f32,
-        samples: &[(f32, f64, f32)],
+        samples: &[ProfileSample],
     ) -> WidgetResult<Self> {
         if samples.is_empty() {
             return Err(WidgetError::Render(
@@ -67,10 +79,13 @@ impl ElevationGeometry {
         let key = GeometryKey::new(config, scale);
         let count = (key.width * config.target_density).round().max(2.0) as usize;
         let reduced = downsample_elevation_points(samples, count.min(samples.len()));
-        let min = samples.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+        let min = samples
+            .iter()
+            .map(|p| p.elevation)
+            .fold(f64::INFINITY, f64::min);
         let max = samples
             .iter()
-            .map(|p| p.1)
+            .map(|p| p.elevation)
             .fold(f64::NEG_INFINITY, f64::max);
         let projected = project_elevation_points(
             &reduced,
@@ -82,6 +97,15 @@ impl ElevationGeometry {
             config.y_scale,
         );
         let simplified = simplify_elevation_samples(&projected, config.simplify_tolerance_px);
+        let runs = match &config.coloring {
+            ElevationColoring::Solid => Vec::new(),
+            ElevationColoring::Grade { bands, .. } => grade_runs(
+                samples,
+                bands,
+                GRADE_COLUMN_PX * scale / key.width,
+                GRADE_SMOOTHING_COLUMNS,
+            ),
+        };
         Ok(Self::from_points(
             key,
             simplified.iter().map(|p| p.point).collect(),
@@ -93,6 +117,7 @@ impl ElevationGeometry {
                 "sg11_density_{:.2}_rdp_px_{:.2}",
                 config.target_density, config.simplify_tolerance_px
             ),
+            runs,
         ))
     }
 
@@ -112,6 +137,7 @@ impl ElevationGeometry {
             None,
             0,
             "placeholder".into(),
+            Vec::new(),
         )
     }
 
@@ -123,6 +149,7 @@ impl ElevationGeometry {
         elevation_data_range: Option<(f64, f64)>,
         source_point_count: usize,
         simplification: String,
+        grade_runs: Vec<GradeRun>,
     ) -> Self {
         let first = points[0];
         let mut bounds = Rect::new(first.0, first.1, first.0, first.1);
@@ -148,6 +175,7 @@ impl ElevationGeometry {
             simplification,
             point_bounds: bounds,
             paths,
+            grade_runs,
         }
     }
 

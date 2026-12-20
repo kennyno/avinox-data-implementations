@@ -25,6 +25,12 @@ pub struct ElevationPlotConfig {
     pub area_completed_color: String,
     pub area_completed_opacity: f32,
     pub area_gradient: bool,
+    /// `solid` paints with the line and area colors; `grade` paints each stretch by its grade band.
+    pub coloring: String,
+    /// Grade bands in ascending `from` order; validated in every mode so switching keeps them usable.
+    pub grade_bands: Vec<GradeBandConfig>,
+    /// In `grade` mode, also paints the area fills by grade band.
+    pub grade_color_area: bool,
     pub marker_variant: String,
     pub marker_variant_diameter: f32,
     pub marker_size: f32,
@@ -43,6 +49,14 @@ pub struct ElevationPlotConfig {
     pub point_label: PointLabelConfig,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
+}
+
+/// One grade band: grades from `from` percent up to the next band's `from` take `color`.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct GradeBandConfig {
+    pub from: f32,
+    pub color: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]

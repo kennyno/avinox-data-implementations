@@ -1,4 +1,7 @@
-use super::config::ElevationPlotConfig;
+use super::{
+    config::{ElevationPlotConfig, GradeBandConfig},
+    grade::{ElevationColoring, GradeBand},
+};
 use crate::{
     error::{WidgetError, WidgetResult},
     model::{
@@ -30,6 +33,7 @@ pub struct ValidatedElevationPlot {
     pub area_completed_opacity: f32,
     /// Fades both area fills from their opacity at the plot top to transparent at its bottom.
     pub area_gradient: bool,
+    pub coloring: ElevationColoring,
     pub marker_variant: MarkerVariant,
     pub marker_variant_diameter: f32,
     pub marker_size: f32,
@@ -130,6 +134,7 @@ pub fn validate_elevation_plot(
         area_completed_color: color(&plot.area_completed_color, "area_completed_color")?,
         area_completed_opacity: opacity(plot.area_completed_opacity, "area_completed_opacity")?,
         area_gradient: plot.area_gradient,
+        coloring: validate_coloring(plot, index)?,
         marker_variant: MarkerVariant::parse(&plot.marker_variant, &p("marker_variant"))?,
         marker_variant_diameter: positive(plot.marker_variant_diameter, "marker_variant_diameter")?,
         marker_size: positive(plot.marker_size, "marker_size")?,
@@ -147,4 +152,50 @@ pub fn validate_elevation_plot(
         label_font_size: positive(plot.point_label.font_size, "point_label.font_size")?,
         label_color: color(&plot.point_label.color, "point_label.color")?,
     })
+}
+
+/// Bands are checked in every mode so a solid profile switched to grade is always drawable.
+fn validate_coloring(plot: &ElevationPlotConfig, index: usize) -> WidgetResult<ElevationColoring> {
+    let bands = validate_grade_bands(&plot.grade_bands, &format!("plots[{index}].grade_bands"))?;
+    match plot.coloring.as_str() {
+        "solid" => Ok(ElevationColoring::Solid),
+        "grade" => Ok(ElevationColoring::Grade {
+            bands,
+            color_area: plot.grade_color_area,
+        }),
+        _ => Err(WidgetError::Config(format!(
+            "plots[{index}].coloring: expected solid or grade"
+        ))),
+    }
+}
+
+/// Bands at `path`: at least two, `from` finite and strictly ascending, colors hex.
+pub(crate) fn validate_grade_bands(
+    bands: &[GradeBandConfig],
+    path: &str,
+) -> WidgetResult<Vec<GradeBand>> {
+    if bands.len() < 2 {
+        return Err(WidgetError::Config(format!(
+            "{path}: expected at least 2 bands"
+        )));
+    }
+    let mut validated: Vec<GradeBand> = Vec::with_capacity(bands.len());
+    for (band_index, band) in bands.iter().enumerate() {
+        let field = |name: &str| format!("{path}[{band_index}].{name}");
+        let from = require_f32(Some(band.from), &field("from"))?;
+        if validated
+            .last()
+            .is_some_and(|previous| from <= previous.from)
+        {
+            return Err(WidgetError::Config(format!(
+                "{}: must be greater than the previous band",
+                field("from")
+            )));
+        }
+        validated.push(GradeBand {
+            from,
+            color: require_hex_color(Some(&band.color), &field("color"))?,
+        });
+    }
+    Ok(validated)
 }

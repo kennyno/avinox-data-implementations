@@ -13,6 +13,7 @@ use super::smoothing::{smoothing_window_for_seconds, zero_phase_smooth};
 use crate::activity::schema::{ActivityColumns, GearSeries, NumericSeries};
 use crate::media::telemetry_math::{bearing_degrees, finite_f64, haversine_distance, round_f64};
 use ovrley_widgets::model::telemetry::ZERO_AVAILABLE_ACTIVITY_SERIES;
+use ovrley_widgets::widgets::climb::detect::{climb_position, Climb, ClimbPosition};
 use ovrley_widgets::widgets::elevation::sampling::preferred_elevation_series;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -453,6 +454,38 @@ pub fn derive_distance_to_home_series(
         distances.push(distance);
     }
     distances
+}
+
+/// Where each sample stands in the climb it is on: distance and height left to the summit,
+/// average grade from there to the summit, and share of the climb already ridden. Samples off
+/// every climb, or missing distance or altitude, have no value.
+pub fn derive_climb_metric_series(
+    climbs: &[Climb],
+    distance: &[Option<f64>],
+    altitude: &[Option<f64>],
+) -> [(&'static str, MetricDescriptor); 4] {
+    let positions: Vec<Option<ClimbPosition>> = distance
+        .iter()
+        .zip(altitude)
+        .map(|(distance, altitude)| climb_position(climbs, (*distance)?, (*altitude)?))
+        .collect();
+    let series = |value: fn(&ClimbPosition) -> f64| {
+        let values: NumericSeries = positions.iter().map(|p| p.as_ref().map(value)).collect();
+        MetricDescriptor {
+            source: if values.iter().any(Option::is_some) {
+                MetricSource::Derived
+            } else {
+                MetricSource::Missing
+            },
+            series: MetricSeries::Numeric(values),
+        }
+    };
+    [
+        ("climb_distance_remaining", series(|p| p.distance_remaining)),
+        ("climb_ascent_remaining", series(|p| p.ascent_remaining)),
+        ("climb_grade_remaining", series(|p| p.grade_remaining)),
+        ("climb_progress", series(|p| p.progress)),
+    ]
 }
 
 /// Derives cumulative positive elevation gain from the preferred altitude source.

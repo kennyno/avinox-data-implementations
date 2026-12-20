@@ -931,6 +931,91 @@ fn elevation_area_gradient_fades_both_areas_from_plot_top_to_transparent_bottom(
     }
 }
 
+/// Flat 100 m profile at linear distance; the grade series comes from the caller.
+fn graded_elevation_activity(gradient: Value) -> ovrley_core::activity::schema::ParsedActivity {
+    ovrley_core::activity::parse_activity_json(&json!({
+        "sample_elapsed_seconds": [0.0, 1.0, 2.0, 3.0, 4.0], "trim_end_seconds": 4.0,
+        "sample_distance_progress": [0.0, 0.25, 0.5, 0.75, 1.0],
+        "sample_elevations": [100.0, 100.0, 100.0, 100.0, 100.0],
+        "barometric_altitude": [100.0, 100.0, 100.0, 100.0, 100.0],
+        "elevation": [100.0, 100.0, 100.0, 100.0, 100.0],
+        "gradient": gradient
+    }).to_string()).unwrap()
+}
+
+#[test]
+fn elevation_grade_coloring_rejects_malformed_modes_and_bands() {
+    let request = elevation_request();
+    let scene = validate_scene_presentation(serde_json::from_value(request["scene"].clone()).unwrap()).unwrap();
+    let widget = |patch: Value| {
+        let mut widget = request["widget"].clone();
+        widget.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
+        widget
+    };
+    let validate = |patch: Value| {
+        let raw = serde_json::from_value(widget(patch)).unwrap();
+        ovrley_widgets::widgets::elevation::validation::validate_elevation_plot(&raw, 0, &scene)
+    };
+    assert!(validate(json!({"coloring": "grade"})).is_ok(), "manifest bands are valid");
+    for (patch, message) in [
+        (json!({"coloring": "rainbow"}), "plots[0].coloring"),
+        (json!({"grade_bands": [{"from": 0, "color": "#ffffff"}]}), "at least 2 bands"),
+        (json!({"grade_bands": [{"from": 3, "color": "#ffffff"}, {"from": 3, "color": "#000000"}]}), "grade_bands[1].from"),
+        (json!({"grade_bands": [{"from": 0, "color": "#ffffff"}, {"from": 3, "color": "red"}]}), "grade_bands[1].color"),
+    ] {
+        let error = validate(patch.clone()).unwrap_err().to_string();
+        assert!(error.contains(message), "{patch} must fail with {message}, got {error}");
+    }
+    let unknown = widget(json!({"grade_bands": [{"from": 0, "color": "#ffffff", "id": 1}, {"from": 3, "color": "#000000"}]}));
+    assert!(
+        serde_json::from_value::<ovrley_widgets::widgets::elevation::config::ElevationPlotConfig>(unknown).is_err(),
+        "bands carry only from and color"
+    );
+}
+
+#[test]
+fn elevation_grade_coloring_loads_the_grade_series_only_when_painting_by_grade() {
+    for (mode, loaded) in [("solid", false), ("grade", true)] {
+        let mut request = elevation_request();
+        request["widget"]["coloring"] = json!(mode);
+        let config = common::seam::validated_config_from_value(json!({"scene": request["scene"], "values": [], "labels": [], "plots": [request["widget"]]}));
+        assert_eq!(config.render_data_requirements().gradient, loaded, "{mode} mode");
+    }
+}
+
+#[test]
+fn elevation_grade_coloring_paints_each_stretch_in_its_band_and_ungraded_stretches_in_the_area_color() {
+    // The band change sits at half the distance; the plot spans x 40..280.
+    for (gradient, left) in [(json!([1.0, 1.0, 9.0, 9.0, 9.0]), [0, 0, 255]), (json!([null, null, 9.0, 9.0, 9.0]), [0, 255, 0])] {
+        let bytes = serde_json::to_vec(&graded_elevation_activity(gradient)).unwrap();
+        let mut request = elevation_request();
+        request["widget"].as_object_mut().unwrap().extend(json!({
+            "x": 40, "y": 40, "width": 240, "height": 160, "rotation": 0, "y_scale": 0.5,
+            "show_elevation_metric": false, "show_elevation_imperial": false,
+            "remaining_line_opacity": 0, "completed_line_opacity": 0, "marker_opacity": 0,
+            "area_remaining_opacity": 100, "area_completed_opacity": 0, "area_remaining_color": "#00ff00",
+            "coloring": "grade", "grade_color_area": true,
+            "grade_bands": [{"from": -100, "color": "#0000ff"}, {"from": 5, "color": "#ff0000"}]
+        }).as_object().unwrap().clone());
+        request["scene"].as_object_mut().unwrap().extend(json!({
+            "scale": 1, "opacity": 1, "shadow_strength": 0, "shadow_distance": 0, "border_thickness": 0
+        }).as_object().unwrap().clone());
+        let (mut preview, id) = elevation_preview(&request, &bytes);
+        preview.render(0.0).unwrap();
+        let widget = &preview.widgets[&id];
+        let geometry: Value = serde_json::from_slice(widget.geometry()).unwrap();
+        let left_edge = geometry["left"].as_f64().unwrap() as usize;
+        let top = geometry["top"].as_f64().unwrap() as usize;
+        let raster_width = geometry["width"].as_u64().unwrap() as usize;
+        let rgb = |x: usize, y: usize| {
+            let at = ((y - top) * raster_width + x - left_edge) * 4;
+            [widget.pixels()[at], widget.pixels()[at + 1], widget.pixels()[at + 2]]
+        };
+        assert_eq!(rgb(80, 190), left, "first half");
+        assert_eq!(rgb(240, 190), [255, 0, 0], "second half takes the steep band");
+    }
+}
+
 #[test]
 fn elevation_resize_updates_size_reuses_geometry_until_commit_and_preserves_fixed_corners() {
     use std::sync::Arc;
@@ -3774,4 +3859,127 @@ fn committed_request(preview: &PreviewSession, id: u32) -> Value {
         "height": geometry["content"]["height"].as_f64().unwrap() / scale - legend,
     }).as_object().unwrap().clone());
     request
+}
+
+/// 2 km at 10 m/s: flat for 500 m, an 8% climb of 1 km, then flat again.
+fn climb_activity() -> ovrley_core::activity::schema::ParsedActivity {
+    let seconds: Vec<f64> = (0..=200).map(f64::from).collect();
+    let distance: Vec<f64> = seconds.iter().map(|second| second * 10.0).collect();
+    let altitude: Vec<f64> = distance.iter().map(|d| 100.0 + 0.08 * (d - 500.0).clamp(0.0, 1000.0)).collect();
+    let gradient: Vec<f64> = distance.iter().map(|d| if (500.0..1500.0).contains(d) { 8.0 } else { 0.0 }).collect();
+    let climbs = ovrley_widgets::widgets::climb::detect::detect_climbs(
+        &distance.iter().copied().map(Some).collect::<Vec<_>>(),
+        &altitude.iter().copied().map(Some).collect::<Vec<_>>(),
+    );
+    assert_eq!(climbs.len(), 1);
+    ovrley_core::activity::parse_activity_json(&json!({
+        "sample_elapsed_seconds": seconds, "trim_end_seconds": 200.0,
+        "sample_distance_progress": distance.iter().map(|d| d / 2000.0).collect::<Vec<_>>(),
+        "sample_elevations": altitude, "barometric_altitude": altitude, "elevation": altitude,
+        "distance": distance, "gradient": gradient, "climbs": climbs,
+    }).to_string()).unwrap()
+}
+
+fn climb_preview() -> (PreviewSession, Value) {
+    let (preview, mut request) = lean_angle_preview();
+    let defaults: Value = serde_json::from_str(include_str!("../../../../assets/standard-metrics.json")).unwrap();
+    request["type"] = json!("climb");
+    request["widget"] = defaults["displayTypes"]["definitions"]["climb"]["defaults"].clone();
+    request["widget"].as_object_mut().unwrap().extend(json!({
+        "value": "climb", "display_type": "climb", "x": 400.25, "y": 120.5,
+        "font": "Inter.ttf", "label_font": "Inter.ttf", "color": "#ffffff", "label_color": "#abcdef", "opacity": 1.0,
+    }).as_object().unwrap().clone());
+    (preview, request)
+}
+
+fn rendered_climb(preview: &mut PreviewSession, request: &Value, second: f64) -> (Value, Vec<u8>) {
+    let id = preview.create_widget(serde_json::from_value(request.clone()).unwrap()).unwrap();
+    preview.render(second).unwrap();
+    let geometry: Value = serde_json::from_slice(preview.widgets[&id].geometry()).unwrap();
+    let pixels = preview.widgets[&id].pixels().clone();
+    preview.widgets.remove(&id);
+    (geometry, pixels)
+}
+
+fn has_opaque_pixel_near(pixels: &[u8], rgb: [u8; 3]) -> bool {
+    pixels.chunks_exact(4).any(|pixel| {
+        pixel[3] >= 250 && (0..3).all(|channel| pixel[channel].abs_diff(rgb[channel]) <= 12)
+    })
+}
+
+#[test]
+fn climb_widget_matches_export_pixels_and_skips_unchanged_samples() {
+    use ovrley_core::{
+        activity::{interpolate::densify_activity, trim::trim_activity},
+        debug::RenderProfiler,
+        paths::AppPaths,
+        render::render_full_frames,
+    };
+    let (mut preview, request) = climb_preview();
+    let activity = climb_activity();
+    preview.replace_activity(&serde_json::to_vec(&activity).unwrap()).unwrap();
+    let root = common::test_config::repo_git_root();
+    let paths = AppPaths::from_runtime_roots(root.clone(), root, std::env::temp_dir());
+    let seconds = vec![0.0, 30.0, 70.0, 100.0, 140.0, 190.0];
+    for (variant, patch) in [("next climb", json!({})), ("hidden between climbs", json!({ "between_climbs": "hide", "unit_system": "imperial" }))] {
+        let mut request = request.clone();
+        request["widget"].as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
+        let config = common::seam::validated_config_from_value(json!({
+            "scene": request["scene"], "values": [request["widget"]], "labels": [], "plots": [],
+        }));
+        let requirements = config.render_data_requirements();
+        let trimmed = trim_activity(&activity, 0.0, 200.0, &requirements).unwrap();
+        let dense = densify_activity(&trimmed, seconds.clone(), &requirements);
+        let frames = render_full_frames(&paths.font_dirs, &config, &activity, &dense, &(0..dense.frame_count).collect::<Vec<_>>(), None, &mut RenderProfiler::default()).unwrap();
+        let scene_width = config.scene.presentation.width as usize;
+        let id = preview.create_widget(serde_json::from_value(request.clone()).unwrap()).unwrap();
+        for (index, &second) in seconds.iter().enumerate() {
+            preview.render(second).unwrap();
+            let widget = &preview.widgets[&id];
+            let geometry: Value = serde_json::from_slice(widget.geometry()).unwrap();
+            let difference = export_tile_difference(&frames[index], scene_width, &geometry, widget.pixels());
+            assert!(difference <= EXPORT_TILE_TOLERANCE, "{variant} differs from export by {difference} at {second}");
+            let revision = widget.revision();
+            preview.render(second).unwrap();
+            assert_eq!(preview.widgets[&id].revision(), revision, "{variant}: an unchanged sample must not redraw");
+        }
+        preview.widgets.remove(&id);
+    }
+}
+
+#[test]
+fn climb_widget_shows_the_climb_ahead_the_climb_ridden_and_nothing_after() {
+    let (mut preview, request) = climb_preview();
+    preview.replace_activity(&serde_json::to_vec(&climb_activity()).unwrap()).unwrap();
+    let orange = [0xff, 0x8c, 0x42];
+    let blank = |pixels: &[u8]| pixels.chunks_exact(4).all(|pixel| pixel[3] == 0);
+    // Ahead of the climb the whole profile is faded, so no band color is fully opaque.
+    let (_, ahead) = rendered_climb(&mut preview, &request, 20.0);
+    assert!(!blank(&ahead));
+    assert!(!has_opaque_pixel_near(&ahead, orange), "the climb ahead is faded");
+    // Riding the 8% climb paints its ridden stretch in the 6-9% band.
+    let (_, riding) = rendered_climb(&mut preview, &request, 120.0);
+    assert!(has_opaque_pixel_near(&riding, orange), "the ridden stretch takes its band color");
+    // After the last climb there is nothing to show.
+    let (_, after) = rendered_climb(&mut preview, &request, 190.0);
+    assert!(blank(&after));
+    let mut hidden = request.clone();
+    hidden["widget"]["between_climbs"] = json!("hide");
+    let (_, before) = rendered_climb(&mut preview, &hidden, 20.0);
+    assert!(blank(&before), "hide shows nothing ahead of a climb");
+}
+
+#[test]
+fn climb_widget_rejects_malformed_fields() {
+    let (mut preview, request) = climb_preview();
+    assert!(preview.create_widget(serde_json::from_value(request.clone()).unwrap()).is_ok());
+    for (field, value) in [
+        ("between_climbs", json!("sometimes")), ("unit_system", json!("nautical")),
+        ("grade_bands", json!([{ "from": 0, "color": "#ffffff" }])), ("profile_width", json!(0)),
+        ("remaining_opacity", json!(1.5)), ("next_label", Value::Null), ("display_type", json!("text")),
+    ] {
+        let mut malformed = request.clone();
+        malformed["widget"][field] = value;
+        assert!(preview.create_widget(serde_json::from_value(malformed).unwrap()).is_err(), "{field}");
+    }
 }

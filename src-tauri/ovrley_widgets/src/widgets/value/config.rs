@@ -126,6 +126,20 @@ pub struct ValueConfig {
     #[serde(default)]
     pub renumber_laps: Option<bool>,
     #[serde(default)]
+    pub next_label: Option<String>,
+    #[serde(default)]
+    pub between_climbs: Option<String>,
+    #[serde(default)]
+    pub unit_system: Option<String>,
+    #[serde(default)]
+    pub profile_width: Option<f32>,
+    #[serde(default)]
+    pub profile_height: Option<f32>,
+    #[serde(default)]
+    pub remaining_opacity: Option<f32>,
+    #[serde(default)]
+    pub grade_bands: Option<Vec<crate::widgets::elevation::config::GradeBandConfig>>,
+    #[serde(default)]
     pub width: Option<f32>,
     #[serde(default)]
     pub height: Option<f32>,

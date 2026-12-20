@@ -28,6 +28,7 @@
 
 use chrono_tz::Tz;
 use ovrley_widgets::model::types::MetricKind;
+use ovrley_widgets::widgets::climb::detect::Climb;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -297,6 +298,9 @@ ovrley_widgets::numeric_activity_struct!(
         /// Prefix-min of `lap_durations_seconds`; `best_so_far[n]` is the fastest lap among laps `0..=n`.
         #[serde(default)]
         pub lap_durations_best_so_far_seconds: Vec<f64>,
+        /// Climbs found in the whole activity, in order; distances are activity distance.
+        #[serde(default)]
+        pub climbs: Vec<Climb>,
         /// Unrecognized fields preserved for compatibility with frontend payloads.
         #[serde(flatten)]
         pub extra: BTreeMap<String, Value>,

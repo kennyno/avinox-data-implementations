@@ -1,6 +1,7 @@
 //! Shared elevation profile preparation, drawing and editor interaction.
 pub mod config;
 pub mod geometry;
+pub mod grade;
 pub mod interaction;
 pub(crate) mod label;
 pub mod layout;
