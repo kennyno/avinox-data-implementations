@@ -300,6 +300,8 @@
     "renderOpen": "导出叠加层",
     "drawerToggle": "打开/关闭小部件面板",
     "drawerClose": "关闭小部件面板",
+    "previewFullscreen": "全屏预览",
+    "previewExitFullscreen": "退出全屏预览",
     "editorClearSelection": "清除小部件选择",
     "editorDelete": "删除选中的小部件",
     "editorCopy": "复制选中的小部件",

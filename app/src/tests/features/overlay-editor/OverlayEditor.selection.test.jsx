@@ -21,6 +21,7 @@ function OverlayEditor(props) {
     <OverlayEditorView
       {...props}
       editorShell={props.editorShell ?? defaultEditorShell}
+      previewFullscreenMode="off"
       undoRedoControls={props.undoRedoControls ?? defaultUndoRedoControls}
       widgetLiveEdits={widgetLiveEdits}
     />
@@ -122,6 +123,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={onConfigChange}
         zoomLevel={1}
@@ -177,6 +179,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={useStore.getState().config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={onConfigChange}
         zoomLevel={1}
@@ -229,6 +232,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={useStore.getState().config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={onConfigChange}
         zoomLevel={1}
@@ -278,6 +282,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={useStore.getState().config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={onConfigChange}
         zoomLevel={1}
@@ -322,6 +327,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={useStore.getState().config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={vi.fn()}
         zoomLevel={1}
@@ -366,6 +372,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={vi.fn()}
         zoomLevel={1}
@@ -419,6 +426,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={vi.fn()}
         zoomLevel={1}
@@ -472,6 +480,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={vi.fn()}
         zoomLevel={1}
@@ -505,6 +514,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={vi.fn()}
         zoomLevel={1}
@@ -539,6 +549,7 @@ describe('OverlayEditor selection flow', () => {
       <OverlayEditor
         config={config}
         editorShell={defaultEditorShell}
+        previewFullscreenMode="off"
         globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
         onConfigChange={vi.fn()}
         zoomLevel={1}
@@ -565,6 +576,7 @@ describe('OverlayEditor selection flow', () => {
         <OverlayEditor
           config={nextConfig}
           editorShell={defaultEditorShell}
+          previewFullscreenMode="off"
           globalDefaults={{ ...DEFAULT_GLOBAL_DEFAULTS, opacity: 1, scale: 1 }}
           onConfigChange={vi.fn()}
           zoomLevel={1}

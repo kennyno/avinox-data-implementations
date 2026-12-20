@@ -46,4 +46,31 @@ describe('useEditorShellState', () => {
     expect(result.current.editorSnapToGrid).toBe(true)
     expect(setItemSpy).not.toHaveBeenCalled()
   })
+
+  test('steps from the editor to the preview with its player, then the bare preview, then back', () => {
+    const { result } = renderHook(() => useEditorShellState())
+    expect(result.current.previewFullscreenMode).toBe('off')
+
+    act(() => result.current.cyclePreviewFullscreen())
+    expect(result.current.previewFullscreenMode).toBe('player')
+    expect(result.current.previewFullscreen).toBe(true)
+    expect(result.current.activeKeyboardWorkspace).toBe('player')
+
+    act(() => result.current.cyclePreviewFullscreen())
+    expect(result.current.previewFullscreenMode).toBe('clean')
+    expect(result.current.previewFullscreen).toBe(true)
+
+    act(() => result.current.cyclePreviewFullscreen())
+    expect(result.current.previewFullscreenMode).toBe('off')
+    expect(result.current.previewFullscreen).toBe(false)
+  })
+
+  test('leaves either fullscreen step straight for the editor', () => {
+    const { result } = renderHook(() => useEditorShellState())
+
+    act(() => result.current.cyclePreviewFullscreen())
+    act(() => result.current.cyclePreviewFullscreen())
+    act(() => result.current.exitPreviewFullscreen())
+    expect(result.current.previewFullscreenMode).toBe('off')
+  })
 })

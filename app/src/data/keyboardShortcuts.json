@@ -117,6 +117,20 @@
           "scope": "drawer",
           "descriptionKey": "keyboard-shortcuts.drawerClose",
           "bindings": [{ "key": "escape", "modifiers": [], "display": false }]
+        },
+        {
+          "id": "preview.fullscreen",
+          "display": true,
+          "scope": "app",
+          "descriptionKey": "keyboard-shortcuts.previewFullscreen",
+          "bindings": [{ "key": "f11", "modifiers": [] }]
+        },
+        {
+          "id": "preview.exitFullscreen",
+          "display": true,
+          "scope": "app",
+          "descriptionKey": "keyboard-shortcuts.previewExitFullscreen",
+          "bindings": [{ "key": "escape", "modifiers": [] }]
         }
       ]
     },

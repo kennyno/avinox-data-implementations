@@ -300,6 +300,8 @@
     "renderOpen": "Kaplamayı dışa aktar",
     "drawerToggle": "Widget panelini aç/kapat",
     "drawerClose": "Widget panelini kapat",
+    "previewFullscreen": "Tam ekran önizleme",
+    "previewExitFullscreen": "Tam ekran önizlemeden çık",
     "editorClearSelection": "Widget seçimini temizle",
     "editorDelete": "Seçili widget'ları sil",
     "editorCopy": "Seçili widget'ları kopyala",

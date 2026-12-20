@@ -74,6 +74,7 @@ function App() {
     editorShell,
     handleOpenOutputDirectory,
     layout,
+    previewWindowSettling,
     projectLifecycle,
     renderWorkflow,
     startupReady,
@@ -90,6 +91,7 @@ function App() {
     videoSync,
   })
   const { config, globalDefaults, importingVideo, isProcessing, setConfig } = appShell
+  const { previewFullscreen, previewFullscreenMode } = editorShell
   let drawerContent = null
 
   if (toolbarDrawer.renderDrawerContent) {
@@ -177,20 +179,23 @@ function App() {
           onLocaleChange={changeLanguagePreference}
           onClose={editorShell.closeSettings}
         />
-        <AppHeader
-          activityImport={activityImport}
-          appShell={appShell}
-          backendState={backendState}
-          editorShell={editorShell}
-          onOpenOutputDirectory={handleOpenOutputDirectory}
-          projectLifecycle={projectLifecycle}
-          renderWorkflow={renderWorkflow}
-          templateManagement={templateManagement}
-          videoControls={videoControls}
-        />
+        {previewFullscreen ? null : (
+          <AppHeader
+            activityImport={activityImport}
+            appShell={appShell}
+            backendState={backendState}
+            editorShell={editorShell}
+            onOpenOutputDirectory={handleOpenOutputDirectory}
+            projectLifecycle={projectLifecycle}
+            renderWorkflow={renderWorkflow}
+            templateManagement={templateManagement}
+            videoControls={videoControls}
+          />
+        )}
 
         <ToolbarDrawerLayout
           {...toolbarDrawer}
+          chromeHidden={previewFullscreen}
           drawerContent={drawerContent}
           onOpenSettings={editorShell.openSettings}
           workspace={
@@ -207,21 +212,23 @@ function App() {
               />
               <div
                 className="min-h-0 flex-1"
-                onFocusCapture={() => editorShell.setActiveKeyboardWorkspace('editor')}
-                onPointerDownCapture={() => editorShell.setActiveKeyboardWorkspace('editor')}
+                onFocusCapture={previewFullscreen ? undefined : () => editorShell.setActiveKeyboardWorkspace('editor')}
+                onPointerDownCapture={previewFullscreen ? undefined : () => editorShell.setActiveKeyboardWorkspace('editor')}
               >
                 <OverlayEditor
                   config={config}
                   globalDefaults={globalDefaults}
                   onConfigChange={setConfig}
-                  zoomLevel={editorShell.editorZoomLevel}
+                  zoomLevel={previewFullscreen ? 1 : editorShell.editorZoomLevel}
                   onZoomLevelChange={editorShell.setEditorZoomLevel}
                   backgroundMode={editorShell.editorBackgroundMode}
-                  gridVisible={editorShell.editorGridVisible}
+                  gridVisible={editorShell.editorGridVisible && !previewFullscreen}
                   snapToGrid={editorShell.editorSnapToGrid}
                   importedBackgroundImageFilename={videoControls.importedBackgroundImageFilename}
                   importedVideoFilename={videoControls.importedVideoFilename}
                   editorShell={editorShell}
+                  previewFullscreenMode={previewFullscreenMode}
+                  previewWindowSettling={previewWindowSettling}
                   undoRedoControls={undoRedoControls}
                   showProjectStatus={projectLifecycle.hasUnsavedChanges}
                   projectStatus={projectLifecycle.status}
@@ -230,12 +237,15 @@ function App() {
                   widgetLiveEdits={widgetLiveEdits}
                 />
               </div>
-              <OverlayPlayer
-                activeKeyboardWorkspace={editorShell.activeKeyboardWorkspace}
-                backgroundMode={editorShell.editorBackgroundMode}
-                onActivateKeyboardWorkspace={() => editorShell.setActiveKeyboardWorkspace('player')}
-                videoSyncMode={videoSyncWorkspace.videoSyncMode}
-              />
+              {/* The bare preview hides the player but keeps it mounted, so playback and its keys carry on. */}
+              <div className={previewFullscreenMode === 'clean' ? 'hidden' : 'contents'}>
+                <OverlayPlayer
+                  activeKeyboardWorkspace={editorShell.activeKeyboardWorkspace}
+                  backgroundMode={editorShell.editorBackgroundMode}
+                  onActivateKeyboardWorkspace={() => editorShell.setActiveKeyboardWorkspace('player')}
+                  videoSyncMode={videoSyncWorkspace.videoSyncMode}
+                />
+              </div>
             </>
           }
           controlPanel={

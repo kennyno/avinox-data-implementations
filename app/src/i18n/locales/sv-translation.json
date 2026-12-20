@@ -300,6 +300,8 @@
     "renderOpen": "Exportera överlägg",
     "drawerToggle": "Öppna/stäng widgetpanel",
     "drawerClose": "Stäng widgetpanel",
+    "previewFullscreen": "Förhandsvisning i helskärm",
+    "previewExitFullscreen": "Avsluta förhandsvisning i helskärm",
     "editorClearSelection": "Rensa widgetmarkering",
     "editorDelete": "Ta bort valda widgetar",
     "editorCopy": "Kopiera valda widgetar",

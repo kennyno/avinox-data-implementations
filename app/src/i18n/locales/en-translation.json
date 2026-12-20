@@ -300,6 +300,8 @@
     "renderOpen": "Export overlay",
     "drawerToggle": "Open/close widget drawer",
     "drawerClose": "Close widget drawer",
+    "previewFullscreen": "Fullscreen preview",
+    "previewExitFullscreen": "Exit fullscreen preview",
     "editorClearSelection": "Clear widget selection",
     "editorDelete": "Delete selected widgets",
     "editorCopy": "Copy selected widgets",

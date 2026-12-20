@@ -11,7 +11,6 @@ import {
   MOVEABLE_MIN_HANDLE_SCALE,
   MOVEABLE_ZOOM,
   SNAP_THRESHOLD_SCREEN_PIXELS,
-  VIEWPORT_PADDING,
   ZOOM_MAX,
   ZOOM_MIN,
 } from '../data/overlayEditorConstants'
@@ -49,9 +48,9 @@ function observeViewport(viewportRef, setViewportSize) {
   return observer.disconnect.bind(observer)
 }
 
-function getFitScale(viewportSize, contentSize) {
-  const width = Math.max(viewportSize.width - VIEWPORT_PADDING, 1)
-  const height = Math.max(viewportSize.height - VIEWPORT_PADDING, 1)
+function getFitScale(viewportSize, contentSize, fitPadding) {
+  const width = Math.max(viewportSize.width - fitPadding, 1)
+  const height = Math.max(viewportSize.height - fitPadding, 1)
   return Math.min(width / contentSize.width, height / contentSize.height, 1)
 }
 
@@ -85,13 +84,13 @@ function applyZoomAnchor(zoomAnchorRef, scrollViewportRef, sceneElement) {
 }
 
 /** @param {object} options Content/scene dimensions, zoom state, snap mode, and rendered scene. @returns {object} Viewport refs, zoom, and guidelines. */
-export function useEditorViewport({ contentSize, onZoomLevelChange, sceneElement, sceneSize, snapToGrid, zoomLevel }) {
+export function useEditorViewport({ contentSize, fitPadding, onZoomLevelChange, sceneElement, sceneSize, snapToGrid, zoomLevel }) {
   const viewportRef = useRef(null)
   const scrollViewportRef = useRef(null)
   const zoomAnchorRef = useRef(null)
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
   useEffect(() => observeViewport(viewportRef, setViewportSize), [])
-  const fitScale = useMemo(() => getFitScale(viewportSize, contentSize), [contentSize, viewportSize])
+  const fitScale = useMemo(() => getFitScale(viewportSize, contentSize, fitPadding), [contentSize, fitPadding, viewportSize])
   const displayScale = fitScale * zoomLevel
   // React registers wheel listeners as passive, so its onWheel cannot preventDefault and the native scroll would fight the zoom anchor.
   useLayoutEffect(() => {
@@ -111,6 +110,7 @@ export function useEditorViewport({ contentSize, onZoomLevelChange, sceneElement
     viewportRef,
     horizontalGuidelines,
     verticalGuidelines,
+    viewportSize,
     moveableZoom: (MOVEABLE_ZOOM / displayScale / 2) * getHandleScale(viewportSize),
     snapThreshold: SNAP_THRESHOLD_SCREEN_PIXELS / displayScale,
   }

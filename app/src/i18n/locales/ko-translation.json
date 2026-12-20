@@ -300,6 +300,8 @@
     "renderOpen": "오버레이 내보내기",
     "drawerToggle": "위젯 패널 열기/닫기",
     "drawerClose": "위젯 패널 닫기",
+    "previewFullscreen": "전체 화면 미리보기",
+    "previewExitFullscreen": "전체 화면 미리보기 종료",
     "editorClearSelection": "위젯 선택 지우기",
     "editorDelete": "선택한 위젯 삭제",
     "editorCopy": "선택한 위젯 복사",

@@ -300,6 +300,8 @@
     "renderOpen": "オーバーレイを書き出す",
     "drawerToggle": "ウィジェットドロワーを開閉",
     "drawerClose": "ウィジェットドロワーを閉じる",
+    "previewFullscreen": "全画面プレビュー",
+    "previewExitFullscreen": "全画面プレビューを終了",
     "editorClearSelection": "ウィジェットの選択を解除",
     "editorDelete": "選択したウィジェットを削除",
     "editorCopy": "選択したウィジェットをコピー",

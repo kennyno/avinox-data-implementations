@@ -12,6 +12,7 @@ const TOOLBAR_WIDTH = '3rem'
  * @param {object} props - Component props.
  * @param {string} props.activeTool - Canonical active tool identifier.
  * @param {boolean} props.allocationTransitioning - Whether pinned allocation is moving.
+ * @param {boolean} props.chromeHidden - Whether only the workspace is shown, as in the fullscreen preview.
  * @param {React.ReactNode} props.controlPanel - Trailing shell control panel.
  * @param {React.ReactNode} props.drawerContent - Active drawer tool content.
  * @param {boolean} props.pinned - Whether the drawer occupies its grid track.
@@ -28,6 +29,7 @@ const TOOLBAR_WIDTH = '3rem'
 export function ToolbarDrawerLayout({
   activeTool,
   allocationTransitioning,
+  chromeHidden,
   controlPanel,
   drawerContent,
   pinned,
@@ -45,20 +47,31 @@ export function ToolbarDrawerLayout({
   const pinLabel = t(pinned ? 'toolbar.unpinDrawer' : 'toolbar.pinDrawer')
   const drawerTitle = t(`toolbar.${activeTool}`)
 
+  // The fullscreen preview keeps every slot so the workspace is not remounted, only emptied around it.
+  const gridTemplateColumns = chromeHidden
+    ? '0rem 0rem minmax(0, 1fr) 0rem'
+    : `${TOOLBAR_WIDTH} ${pinned ? DRAWER_WIDTH : '0rem'} minmax(0, 1fr) auto`
+
   return (
     <div
-      className="relative grid min-h-0 flex-1 overflow-hidden transition-[grid-template-columns] duration-200 ease-in-out"
-      style={{ gridTemplateColumns: `${TOOLBAR_WIDTH} ${pinned ? DRAWER_WIDTH : '0rem'} minmax(0, 1fr) auto` }}
+      // Only pinning animates the tracks; other column changes, such as the fullscreen preview, land at once.
+      className={`relative grid min-h-0 flex-1 overflow-hidden ${allocationTransitioning ? 'transition-[grid-template-columns] duration-200 ease-in-out' : ''}`}
+      style={{ gridTemplateColumns }}
       onTransitionEnd={handleAllocationTransitionEnd}
     >
-      <VerticalToolbar
-        activeTool={activeTool}
-        drawerVisible={visible}
-        width={TOOLBAR_WIDTH}
-        onSelectTool={selectTool}
-        onOpenSettings={onOpenSettings}
-      />
-      <div className="relative h-full min-w-0">
+      {chromeHidden ? (
+        <div />
+      ) : (
+        <VerticalToolbar
+          activeTool={activeTool}
+          drawerVisible={visible}
+          width={TOOLBAR_WIDTH}
+          onSelectTool={selectTool}
+          onOpenSettings={onOpenSettings}
+        />
+      )}
+      {/* The slot stays in the grid flow, clipped to its empty track, so the workspace keeps its own column. */}
+      <div className={`relative h-full min-w-0 ${chromeHidden ? 'overflow-hidden' : ''}`}>
         <div
           className={`absolute inset-y-0 left-0 z-60 flex flex-col overflow-hidden border-r border-border bg-card shadow-lg shadow-black/80 transition-[translate,visibility] duration-300 ease-in-out ${
             visible ? 'pointer-events-auto visible translate-x-0' : 'pointer-events-none invisible -translate-x-full'
@@ -84,14 +97,14 @@ export function ToolbarDrawerLayout({
           <div className="flex min-h-0 flex-1 flex-col">{drawerContent}</div>
         </div>
       </div>
-      {visible && !pinned ? (
+      {visible && !pinned && !chromeHidden ? (
         <div className="absolute inset-y-0 right-0 z-55" style={{ left: TOOLBAR_WIDTH }} data-slot="left-drawer-backdrop" onClick={dismissOverlay} />
       ) : null}
-      <div className="relative flex min-w-0 flex-col bg-surface-darken">
+      <div className={`relative flex min-w-0 flex-col ${chromeHidden ? 'bg-black' : 'bg-surface-darken'}`}>
         {allocationTransitioning ? <div className="absolute inset-0 z-55" data-slot="workspace-transition-blocker" aria-hidden="true" /> : null}
         {workspace}
       </div>
-      {controlPanel}
+      {chromeHidden ? null : controlPanel}
     </div>
   )
 }

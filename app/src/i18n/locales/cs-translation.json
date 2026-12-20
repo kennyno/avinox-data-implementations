@@ -300,6 +300,8 @@
     "renderOpen": "Exportovat grafiku",
     "drawerToggle": "Otevřít/zavřít panel widgetů",
     "drawerClose": "Zavřít panel widgetů",
+    "previewFullscreen": "Náhled na celou obrazovku",
+    "previewExitFullscreen": "Ukončit náhled na celou obrazovku",
     "editorClearSelection": "Zrušit výběr widgetů",
     "editorDelete": "Smazat vybrané widgety",
     "editorCopy": "Kopírovat vybrané widgety",

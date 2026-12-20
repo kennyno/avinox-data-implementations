@@ -300,6 +300,8 @@
     "renderOpen": "Eksportuj nakładkę",
     "drawerToggle": "Otwórz/zamknij panel widżetów",
     "drawerClose": "Zamknij panel widżetów",
+    "previewFullscreen": "Podgląd na pełnym ekranie",
+    "previewExitFullscreen": "Zamknij podgląd na pełnym ekranie",
     "editorClearSelection": "Wyczyść wybór widżetów",
     "editorDelete": "Usuń wybrane widżety",
     "editorCopy": "Kopiuj wybrane widżety",

@@ -12,6 +12,7 @@ export default function useAppShellKeyboard({
   activityImport,
   appShell,
   backendState,
+  editorShell,
   handleOpenOutputDirectory,
   projectLifecycle,
   renderWorkflow,
@@ -23,6 +24,7 @@ export default function useAppShellKeyboard({
   const { activitySummary, computeVideoSync, config, importedVideoPath } = appShell
   const { leftDrawerPinned, leftDrawerVisible, selectLeftDrawerTool } = layout
   const { backendStatus } = backendState
+  const { cyclePreviewFullscreen, exitPreviewFullscreen, previewFullscreen } = editorShell
   const { handleNewProject, handleOpenProject, handleSaveProject, handleSaveProjectAs } = projectLifecycle
   const { openRenderDialog, renderDisabled } = renderWorkflow
   const { handleCreateNewTemplate, handleImportTemplate, handleSaveTemplate, openTemplateSelector, showTemplateStatus, templateSelectorOpen } =
@@ -97,6 +99,15 @@ export default function useAppShellKeyboard({
       case 'drawer.toggle':
         event.preventDefault()
         selectLeftDrawerTool(WIDGETS_TOOL)
+        return
+      case 'preview.fullscreen':
+        event.preventDefault()
+        cyclePreviewFullscreen()
+        return
+      case 'preview.exitFullscreen':
+        if (!previewFullscreen) return
+        event.preventDefault()
+        exitPreviewFullscreen()
         return
       default:
         return

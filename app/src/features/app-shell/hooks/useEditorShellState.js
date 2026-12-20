@@ -41,8 +41,12 @@ const DEBUG_MODE_ENABLED = true
  *   editorGridVisible: boolean,
  *   editorSnapToGrid: boolean,
  *   editorZoomLevel: number,
+ *   cyclePreviewFullscreen: Function,
+ *   exitPreviewFullscreen: Function,
  *   increaseZoom: Function,
  *   openSettings: Function,
+ *   previewFullscreen: boolean,
+ *   previewFullscreenMode: 'off'|'player'|'clean',
  *   resetZoom: Function,
  *   setActiveKeyboardWorkspace: Function,
  *   setEditorBackgroundMode: Function,
@@ -54,6 +58,9 @@ const DEBUG_MODE_ENABLED = true
  *   settingsSection: string,
  * }}
  */
+// F11 steps through the editor, the fullscreen preview with its player, and the bare video.
+const NEXT_PREVIEW_FULLSCREEN_MODE = { off: 'player', player: 'clean', clean: 'off' }
+
 export default function useEditorShellState() {
   // Session-only editor presentation state. These defaults are the canonical
   // launch values and are not restored from previous app runs.
@@ -64,6 +71,8 @@ export default function useEditorShellState() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsSection, setSettingsSection] = useState(SETTINGS_SECTION)
   const [activeKeyboardWorkspace, setActiveKeyboardWorkspace] = useState('editor')
+  const [previewFullscreenMode, setPreviewFullscreenMode] = useState('off')
+  const previewFullscreen = previewFullscreenMode !== 'off'
   const debugModeEnabled = import.meta.env.DEV && DEBUG_MODE_ENABLED
 
   // Zoom adjustments use fixed increments and clamp to editor-supported bounds
@@ -88,17 +97,31 @@ export default function useEditorShellState() {
     setSettingsOpen(false)
   }
 
+  // The fullscreen preview is watched, not edited, so the player owns the keyboard there.
+  const cyclePreviewFullscreen = () => {
+    if (!previewFullscreen) setActiveKeyboardWorkspace('player')
+    setPreviewFullscreenMode(NEXT_PREVIEW_FULLSCREEN_MODE[previewFullscreenMode])
+  }
+
+  const exitPreviewFullscreen = () => {
+    setPreviewFullscreenMode('off')
+  }
+
   return {
     activeKeyboardWorkspace,
     closeSettings,
+    cyclePreviewFullscreen,
     decreaseZoom,
     debugModeEnabled,
     editorBackgroundMode,
     editorGridVisible,
     editorSnapToGrid,
     editorZoomLevel,
+    exitPreviewFullscreen,
     increaseZoom,
     openSettings,
+    previewFullscreen,
+    previewFullscreenMode,
     resetZoom,
     setActiveKeyboardWorkspace,
     setEditorBackgroundMode,

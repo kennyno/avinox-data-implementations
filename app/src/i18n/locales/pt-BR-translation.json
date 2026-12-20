@@ -300,6 +300,8 @@
     "renderOpen": "Exportar sobreposição",
     "drawerToggle": "Abrir/fechar painel de widgets",
     "drawerClose": "Fechar painel de widgets",
+    "previewFullscreen": "Pré-visualização em tela cheia",
+    "previewExitFullscreen": "Sair da pré-visualização em tela cheia",
     "editorClearSelection": "Limpar seleção de widgets",
     "editorDelete": "Excluir widgets selecionados",
     "editorCopy": "Copiar widgets selecionados",

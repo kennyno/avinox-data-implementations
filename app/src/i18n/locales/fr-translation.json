@@ -300,6 +300,8 @@
     "renderOpen": "Exporter la superposition",
     "drawerToggle": "Ouvrir/fermer le panneau des widgets",
     "drawerClose": "Fermer le panneau des widgets",
+    "previewFullscreen": "Aperçu plein écran",
+    "previewExitFullscreen": "Quitter l'aperçu plein écran",
     "editorClearSelection": "Effacer la sélection de widgets",
     "editorDelete": "Supprimer les widgets sélectionnés",
     "editorCopy": "Copier les widgets sélectionnés",

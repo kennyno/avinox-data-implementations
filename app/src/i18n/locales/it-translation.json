@@ -300,6 +300,8 @@
     "renderOpen": "Esporta sovrapposizione",
     "drawerToggle": "Apri/chiudi pannello widget",
     "drawerClose": "Chiudi pannello widget",
+    "previewFullscreen": "Anteprima a schermo intero",
+    "previewExitFullscreen": "Esci dall'anteprima a schermo intero",
     "editorClearSelection": "Cancella selezione widget",
     "editorDelete": "Elimina widget selezionati",
     "editorCopy": "Copia widget selezionati",

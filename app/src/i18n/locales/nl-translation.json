@@ -300,6 +300,8 @@
     "renderOpen": "Overlay exporteren",
     "drawerToggle": "Widgetpaneel openen/sluiten",
     "drawerClose": "Widgetpaneel sluiten",
+    "previewFullscreen": "Voorbeeld op volledig scherm",
+    "previewExitFullscreen": "Voorbeeld op volledig scherm sluiten",
     "editorClearSelection": "Widgetselectie wissen",
     "editorDelete": "Geselecteerde widgets verwijderen",
     "editorCopy": "Geselecteerde widgets kopiëren",

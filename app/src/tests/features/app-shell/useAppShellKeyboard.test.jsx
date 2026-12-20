@@ -5,6 +5,7 @@ import useAppShellKeyboard from '@/features/app-shell/hooks/useAppShellKeyboard'
 function renderShellKeyboard(configure = () => {}) {
   const actions = {
     computeVideoSync: vi.fn(),
+    exitPreviewFullscreen: vi.fn(),
     handleActivityFileOpen: vi.fn(),
     handleCreateNewTemplate: vi.fn(),
     handleImportTemplate: vi.fn(),
@@ -18,6 +19,7 @@ function renderShellKeyboard(configure = () => {}) {
     openRenderDialog: vi.fn(),
     openTemplateSelector: vi.fn(),
     selectLeftDrawerTool: vi.fn(),
+    cyclePreviewFullscreen: vi.fn(),
   }
   const options = {
     activityImport: {
@@ -31,6 +33,11 @@ function renderShellKeyboard(configure = () => {}) {
     },
     backendState: {
       backendStatus: 'connected',
+    },
+    editorShell: {
+      cyclePreviewFullscreen: actions.cyclePreviewFullscreen,
+      exitPreviewFullscreen: actions.exitPreviewFullscreen,
+      previewFullscreen: false,
     },
     handleOpenOutputDirectory: actions.handleOpenOutputDirectory,
     layout: {
@@ -70,6 +77,33 @@ function renderShellKeyboard(configure = () => {}) {
 }
 
 describe('useAppShellKeyboard', () => {
+  test('steps the fullscreen preview with F11', () => {
+    const { actions } = renderShellKeyboard()
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F11' }))
+    })
+
+    expect(actions.cyclePreviewFullscreen).toHaveBeenCalledOnce()
+  })
+
+  test('leaves Escape alone unless the preview is fullscreen', () => {
+    const windowed = renderShellKeyboard()
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    })
+    expect(windowed.actions.exitPreviewFullscreen).not.toHaveBeenCalled()
+    windowed.unmount()
+
+    const fullscreen = renderShellKeyboard((options) => {
+      options.editorShell.previewFullscreen = true
+    })
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    })
+    expect(fullscreen.actions.exitPreviewFullscreen).toHaveBeenCalledOnce()
+  })
+
   test('routes project and video shortcuts to their shell commands', () => {
     const { actions } = renderShellKeyboard()
 

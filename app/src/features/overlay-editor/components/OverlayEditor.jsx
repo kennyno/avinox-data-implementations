@@ -24,16 +24,19 @@ function OverlayEditorContent(props) {
     gridVisible,
     importedBackgroundImageFilename,
     importedVideoFilename,
+    previewFullscreenMode,
     showProjectStatus,
     projectStatus,
     undoRedoControls,
     videoSyncMode,
   } = props
   const { t } = useTranslation()
+  const previewFullscreen = previewFullscreenMode !== 'off'
   const statusTranslation = PROJECT_STATUS_TRANSLATIONS[projectStatus]
   const editor = useOverlayEditorState(props)
   const platformOs = useStore((state) => state.platformOs)
   const {
+    previewSettling,
     viewport,
     viewportContentSize,
     selectionRect,
@@ -54,41 +57,49 @@ function OverlayEditorContent(props) {
   const { displayScale, viewportRef, scrollViewportRef } = viewport
   return (
     <div ref={viewportRef} className="relative flex h-full flex-1 overflow-hidden">
-      <div data-testid="canvas-status-badges" className="pointer-events-none absolute right-8 top-4 z-50 flex items-center gap-2">
-        {showProjectStatus ? (
-          <Badge
-            variant={projectStatus === 'Modified' ? 'secondary' : 'outline'}
-            className={`h-6 rounded-xs text-[0.741rem] shadow-lg ${projectStatus === 'Modified' ? 'border-accent-border bg-surface-accent-soft/20 text-primary' : 'bg-card/85'}`}
-          >
-            {t(statusTranslation.key, statusTranslation.defaultLabel)}
-          </Badge>
-        ) : null}
-        <div className="rounded-xs border border-border/70 bg-card/85 px-3 py-1 text-xs font-medium text-muted-foreground shadow-lg">
-          {sceneSize.width} &times; {sceneSize.height}
-        </div>
-      </div>
-      <div data-testid="canvas-editor-toolbar" className="pointer-events-auto absolute left-1/2 top-4 z-50 -translate-x-1/2">
-        <EditorToolbar
-          backgroundMode={editorShell.editorBackgroundMode}
-          onSetBackgroundMode={editorShell.setEditorBackgroundMode}
-          importedBackgroundImageFilename={importedBackgroundImageFilename}
-          importedVideoFilename={importedVideoFilename}
-          zoomLevel={editorShell.editorZoomLevel}
-          onZoomIn={editorShell.increaseZoom}
-          onZoomOut={editorShell.decreaseZoom}
-          onResetZoom={editorShell.resetZoom}
-          gridVisible={editorShell.editorGridVisible}
-          onSetGridVisible={editorShell.setEditorGridVisible}
-          snapToGrid={editorShell.editorSnapToGrid}
-          onSetSnapToGrid={editorShell.setEditorSnapToGrid}
-          undoRedoControls={undoRedoControls}
-        />
-      </div>
-      <div ref={scrollViewportRef} data-overlay-viewport className="absolute left-0 right-0 top-12 bottom-0 overflow-auto">
+      {previewFullscreen ? null : (
+        <>
+          <div data-testid="canvas-status-badges" className="pointer-events-none absolute right-8 top-4 z-50 flex items-center gap-2">
+            {showProjectStatus ? (
+              <Badge
+                variant={projectStatus === 'Modified' ? 'secondary' : 'outline'}
+                className={`h-6 rounded-xs text-[0.741rem] shadow-lg ${projectStatus === 'Modified' ? 'border-accent-border bg-surface-accent-soft/20 text-primary' : 'bg-card/85'}`}
+              >
+                {t(statusTranslation.key, statusTranslation.defaultLabel)}
+              </Badge>
+            ) : null}
+            <div className="rounded-xs border border-border/70 bg-card/85 px-3 py-1 text-xs font-medium text-muted-foreground shadow-lg">
+              {sceneSize.width} &times; {sceneSize.height}
+            </div>
+          </div>
+          <div data-testid="canvas-editor-toolbar" className="pointer-events-auto absolute left-1/2 top-4 z-50 -translate-x-1/2">
+            <EditorToolbar
+              backgroundMode={editorShell.editorBackgroundMode}
+              onSetBackgroundMode={editorShell.setEditorBackgroundMode}
+              importedBackgroundImageFilename={importedBackgroundImageFilename}
+              importedVideoFilename={importedVideoFilename}
+              zoomLevel={editorShell.editorZoomLevel}
+              onZoomIn={editorShell.increaseZoom}
+              onZoomOut={editorShell.decreaseZoom}
+              onResetZoom={editorShell.resetZoom}
+              gridVisible={editorShell.editorGridVisible}
+              onSetGridVisible={editorShell.setEditorGridVisible}
+              snapToGrid={editorShell.editorSnapToGrid}
+              onSetSnapToGrid={editorShell.setEditorSnapToGrid}
+              undoRedoControls={undoRedoControls}
+            />
+          </div>
+        </>
+      )}
+      <div
+        ref={scrollViewportRef}
+        data-overlay-viewport
+        className={`absolute left-0 right-0 bottom-0 overflow-auto ${previewFullscreen ? 'pointer-events-none top-0' : 'top-12'} ${previewSettling ? 'opacity-0' : ''}`}
+      >
         <div
           ref={setStageElement}
           data-testid="overlay-editor-stage"
-          className="relative grid min-h-full min-w-full w-max place-items-center overflow-visible p-4"
+          className={`relative grid min-h-full min-w-full w-max place-items-center overflow-visible ${previewFullscreenMode === 'clean' ? 'p-0' : 'p-4'}`}
           onMouseDown={videoSyncMode ? undefined : handleSceneMouseDown}
           onDoubleClick={videoSyncMode ? undefined : handleSceneDoubleClick}
         >
@@ -127,10 +138,10 @@ function OverlayEditorContent(props) {
                   gridVisible={gridVisible}
                   handleWidgetMouseDown={handleWidgetMouseDown}
                 />
-                <OverlayMoveable {...moveableProps} />
+                {previewFullscreen ? null : <OverlayMoveable {...moveableProps} />}
               </div>
             )}
-            {!videoSyncMode && widgetBadges.length ? (
+            {!videoSyncMode && !previewFullscreen && widgetBadges.length ? (
               <div data-testid="widget-badge-layer" className="pointer-events-none absolute inset-0 z-50 overflow-visible">
                 {widgetBadges.map((badge) => {
                   const Icon = WIDGET_ICONS[badge.type]
@@ -193,7 +204,7 @@ function OverlayEditorContent(props) {
               </div>
             ) : null}
           </div>
-          {!videoSyncMode && selectionRect ? (
+          {!videoSyncMode && !previewFullscreen && selectionRect ? (
             <div
               data-testid="selection-rect"
               className="pointer-events-none absolute z-40 border border-primary/70 bg-primary/10"

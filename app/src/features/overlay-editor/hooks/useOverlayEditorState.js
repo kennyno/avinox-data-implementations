@@ -19,8 +19,10 @@ import {
   getWidgetResizeOptions,
   materializeWidgets,
 } from '../utils/overlayEditorUtils'
+import { VIEWPORT_PADDING } from '../data/overlayEditorConstants'
 import useWidgetSelection from './useWidgetSelection'
 import { useEditorViewport } from './useEditorViewport'
+import { usePreviewSettle } from './usePreviewSettle'
 import { useEditorKeyboard } from './useEditorKeyboard'
 import { useMapViewGesture } from './useMapViewGesture'
 import { useOverlayPreviewStore, useVideoSyncPreviewSecond } from '@/hooks/useAppStoreSelectors'
@@ -56,6 +58,8 @@ export default function useOverlayEditorState({
   snapToGrid,
   videoSyncMode = false,
   videoSyncMarkControls = null,
+  previewFullscreenMode = 'off',
+  previewWindowSettling = false,
 }) {
   const videoSyncPreviewSecond = useVideoSyncPreviewSecond(videoSyncMode)
   const {
@@ -115,7 +119,22 @@ export default function useOverlayEditorState({
     widgets,
   }
   const viewportContentSize = useMemo(() => getViewportContentSize(sceneSize, videoSyncMode), [sceneSize, videoSyncMode])
-  const viewport = useEditorViewport({ contentSize: viewportContentSize, onZoomLevelChange, sceneElement, sceneSize, snapToGrid, zoomLevel })
+  // The bare fullscreen preview fills the screen edge to edge.
+  const fitPadding = previewFullscreenMode === 'clean' ? 0 : VIEWPORT_PADDING
+  const viewport = useEditorViewport({
+    contentSize: viewportContentSize,
+    fitPadding,
+    onZoomLevelChange,
+    sceneElement,
+    sceneSize,
+    snapToGrid,
+    zoomLevel,
+  })
+  const previewSettling = usePreviewSettle({
+    viewportSize: viewport.viewportSize,
+    previewFullscreenMode,
+    windowSettling: previewWindowSettling,
+  })
   const selection = useWidgetSelection({ ...state, displayScale: viewport.displayScale })
   const { mapViewWidget } = selection
   useEditorKeyboard({
@@ -172,6 +191,7 @@ export default function useOverlayEditorState({
     widgets,
     widgetMap,
     widgetRefCallbacks,
+    previewSettling,
     viewport,
     viewportContentSize,
     scene,

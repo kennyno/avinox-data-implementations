@@ -12,6 +12,7 @@ import useAppBootstrap from './useAppBootstrap'
 import useAppShellKeyboard from './useAppShellKeyboard'
 import useBackendStatus from './useBackendStatus'
 import useEditorShellState from './useEditorShellState'
+import usePreviewFullscreenWindow from './usePreviewFullscreenWindow'
 import useWindowCloseGuard from './useWindowCloseGuard'
 import { useAppUpdate } from '@/features/app-update'
 import { useVideoImport } from '@/features/video-preview'
@@ -31,6 +32,7 @@ import { useProjectLifecycle } from '@/features/projects'
  *   editorShell: object,
  *   handleOpenOutputDirectory: Function,
  *   layout: object,
+ *   previewWindowSettling: boolean,
  *   renderWorkflow: object,
  *   startupReady: boolean,
  *   templateManagement: object,
@@ -46,6 +48,7 @@ export default function useAppShellComposition() {
   const widgetLiveEdits = useWidgetDraftState()
   const backendState = useBackendStatus()
   const editorShell = useEditorShellState()
+  const previewWindowSettling = usePreviewFullscreenWindow(editorShell.previewFullscreen)
   const activityImport = useActivityImport()
   const templateManagement = useTemplateManagement({ onTemplateCreated: editorShell.resetZoom })
   const renderWorkflow = useRenderWorkflow({ backendStatus: backendState.backendStatus })
@@ -87,6 +90,7 @@ export default function useAppShellComposition() {
     activityImport,
     appShell,
     backendState,
+    editorShell,
     handleOpenOutputDirectory,
     projectLifecycle,
     renderWorkflow,
@@ -103,6 +107,7 @@ export default function useAppShellComposition() {
     editorShell,
     handleOpenOutputDirectory,
     layout,
+    previewWindowSettling,
     projectLifecycle,
     renderWorkflow,
     startupReady,
