@@ -91,7 +91,7 @@ function makeGForceWidget() {
 }
 
 describe('inspector widget size controls', () => {
-  test.each(['arc', 'corner'])('preserves %s configuration while scaling editable content', (displayType) => {
+  test.each(['arc', 'corner', 'led_gauge'])('preserves %s configuration while scaling editable content', (displayType) => {
     const update = buildUniformResizeUpdate(makeGaugeWidget(displayType), 440)
     expect(update).toMatchObject({ width: 440, height: 440, font_size: 120 })
     expect(update.display_variants[displayType]).toMatchObject({
@@ -100,6 +100,18 @@ describe('inspector widget size controls', () => {
       arc_angle: 225,
       track_thickness: 48,
       track_empty_color: '#222222',
+    })
+  })
+
+  test('scales analog dial ticks and needle with the gauge', () => {
+    const widget = makeGaugeWidget('analog_gauge')
+    Object.assign(widget.data.display_variants.analog_gauge, { tick_length: 14, needle_width: 6, redline_start: 0.8 })
+    const update = buildUniformResizeUpdate(widget, 440)
+    expect(update.display_variants.analog_gauge).toMatchObject({
+      width: 440,
+      tick_length: 28,
+      needle_width: 12,
+      redline_start: 0.8,
     })
   })
 

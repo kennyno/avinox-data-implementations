@@ -17,7 +17,10 @@ use ovrley_widgets::widgets::{
         validation::{validate_elevation_plot, ValidatedElevationPlot},
     },
     g_force::validation::validate_g_force,
-    gauges::validation::{validate_arc_gauge, validate_corner_gauge, validate_gt_gauge, validate_linear_gauge},
+    gauges::validation::{
+        validate_analog_gauge, validate_arc_gauge, validate_corner_gauge, validate_gt_gauge,
+        validate_led_gauge, validate_linear_gauge,
+    },
     gradient::validation::validate_gradient_widget,
     heading::validation::validate_heading,
     heading_compass::validation::validate_heading_compass,
@@ -138,6 +141,12 @@ fn validate_render_value(
             .map(ValidatedValue::ArcGauge)
             .map_err(Into::into),
         (_, DisplayType::GtGauge) => validate_gt_gauge(value, index)
+            .map(ValidatedValue::ArcGauge)
+            .map_err(Into::into),
+        (_, DisplayType::AnalogGauge) => validate_analog_gauge(value, index)
+            .map(ValidatedValue::ArcGauge)
+            .map_err(Into::into),
+        (_, DisplayType::LedGauge) => validate_led_gauge(value, index)
             .map(ValidatedValue::ArcGauge)
             .map_err(Into::into),
         _ => validate_value_widget(value, index)

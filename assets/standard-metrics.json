@@ -721,6 +721,100 @@
           "width": 240,
           "height": 240
         }
+      },
+      "analog_gauge": {
+        "labelKey": "widgets.displayTypes.analogGauge",
+        "icon": {
+          "source": "shared",
+          "assetFile": "display-type-analog-gauge.svg"
+        },
+        "layoutMode": "boxed",
+        "conditionalKeys": ["bar_count", "bar_gap"],
+        "defaults": {
+          "font_size": 44
+        },
+        "inheritedFields": {
+          "min_max_label_font": "font"
+        },
+        "variantDefaults": {
+          "arc_angle": 240,
+          "tick_length": 14,
+          "tick_color": "#ffffff",
+          "needle_color": "#ff5a1f",
+          "needle_width": 6,
+          "redline_start": 0.8,
+          "redline_color": "#e5383b",
+          "track_fill_style": "fill",
+          "inner_widget_offset_x": 0,
+          "inner_widget_offset_y": 50,
+          "track_thickness": 4,
+          "track_corner_radius": 2,
+          "track_border_thickness": 0,
+          "track_border_color": "#ffffff",
+          "track_empty_color": "#ffffff",
+          "track_empty_opacity": 0.35,
+          "track_filled_color": "#ff5a1f",
+          "track_filled_opacity": 0.9,
+          "track_filled_gradient": false,
+          "track_filled_gradient_stops": [
+            { "offset": 0, "color": "#40e0d0" },
+            { "offset": 1, "color": "#c65102" }
+          ],
+          "track_fill_flat": false,
+          "show_min_max_labels": true,
+          "min_max_label_font": null,
+          "min_max_label_font_size": 16,
+          "min_max_label_color": "#ffffff",
+          "rotation": 0,
+          "width": 240,
+          "height": 240
+        }
+      },
+      "led_gauge": {
+        "labelKey": "widgets.displayTypes.ledGauge",
+        "icon": {
+          "source": "shared",
+          "assetFile": "display-type-led-gauge.svg"
+        },
+        "layoutMode": "boxed",
+        "defaults": {
+          "font_size": 64
+        },
+        "inheritedFields": {
+          "min_max_label_font": "font"
+        },
+        "variantDefaults": {
+          "arc_angle": 240,
+          "track_fill_style": "bars",
+          "bar_count": 20,
+          "bar_gap": 5,
+          "inner_widget_offset_x": 0,
+          "inner_widget_offset_y": 0,
+          "track_thickness": 22,
+          "track_corner_radius": 3,
+          "track_border_thickness": 0,
+          "track_border_color": "#ffffff",
+          "track_empty_color": "#ffffff",
+          "track_empty_opacity": 0.12,
+          "track_filled_color": "#1d9e75",
+          "track_filled_opacity": 1,
+          "track_filled_gradient": true,
+          "track_filled_gradient_stops": [
+            { "offset": 0, "color": "#1d9e75" },
+            { "offset": 0.5, "color": "#1d9e75" },
+            { "offset": 0.62, "color": "#ef9f27" },
+            { "offset": 0.8, "color": "#e24b4a" },
+            { "offset": 1, "color": "#e24b4a" }
+          ],
+          "track_fill_flat": false,
+          "show_min_max_labels": false,
+          "min_max_label_font": null,
+          "min_max_label_font_size": 12,
+          "min_max_label_color": "#ffffff",
+          "rotation": 0,
+          "width": 240,
+          "height": 240
+        }
       }
     }
   },
@@ -1351,7 +1445,7 @@
         "show_units": true,
         "display_unit": "bpm"
       },
-      "displayTypes": ["text", "linear", "arc", "corner", "gt_gauge", "heart_zones"]
+      "displayTypes": ["text", "linear", "arc", "corner", "gt_gauge", "analog_gauge", "led_gauge", "heart_zones"]
     },
     {
       "type": "cadence",
@@ -1638,7 +1732,8 @@
       "defaults": {
         "show_units": true,
         "display_unit": "min_per_km"
-      }
+      },
+      "displayTypes": ["text", "linear", "arc", "corner", "gt_gauge", "led_gauge"]
     },
     {
       "type": "g_force",
@@ -2440,7 +2535,7 @@
         "source": "custom",
         "assetFile": "widget-altitude.svg"
       },
-      "displayTypes": ["text", "linear", "arc", "corner", "gt_gauge", "altitude_tape"],
+      "displayTypes": ["text", "linear", "arc", "corner", "gt_gauge", "analog_gauge", "led_gauge", "altitude_tape"],
       "category": "general",
       "altitudeSource": {
         "series": [
@@ -2876,7 +2971,7 @@
     "timeDependent": true,
     "collection": "values",
     "defaultsPreset": "value",
-    "displayTypes": ["text", "linear", "arc", "corner", "gt_gauge"],
+    "displayTypes": ["text", "linear", "arc", "corner", "gt_gauge", "analog_gauge", "led_gauge"],
     "optionalFields": ["display_variants"]
   },
   "displayDefaults": {

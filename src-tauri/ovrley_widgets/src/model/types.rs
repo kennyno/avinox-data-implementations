@@ -27,7 +27,7 @@ include!(concat!(env!("OUT_DIR"), "/metric_kinds.rs"));
 ///
 /// Controls how a metric value widget is rendered. The default is `Text` which
 /// matches the original icon + value + unit layout. Future slices introduce
-/// rendering paths for the gauge variants (linear, arc, corner, GT, and
+/// rendering paths for the gauge variants (linear, arc, corner, GT, analog, LED, and
 /// heading tape) and use this field to dispatch.
 ///
 /// ## Backward compatibility
@@ -48,6 +48,10 @@ pub enum DisplayType {
     Corner,
     #[serde(rename = "gt_gauge")]
     GtGauge,
+    #[serde(rename = "analog_gauge")]
+    AnalogGauge,
+    #[serde(rename = "led_gauge")]
+    LedGauge,
     #[serde(rename = "heading_tape")]
     Tape,
     #[serde(rename = "heading_compass")]
@@ -77,6 +81,8 @@ impl DisplayType {
             DisplayType::Arc => "arc",
             DisplayType::Corner => "corner",
             DisplayType::GtGauge => "gt_gauge",
+            DisplayType::AnalogGauge => "analog_gauge",
+            DisplayType::LedGauge => "led_gauge",
             DisplayType::Tape => "heading_tape",
             DisplayType::HeadingCompass => "heading_compass",
             DisplayType::HeartZones => "heart_zones",
@@ -137,6 +143,8 @@ impl<'de> Deserialize<'de> for DisplayType {
                 "arc" => Ok(DisplayType::Arc),
                 "corner" => Ok(DisplayType::Corner),
                 "gt_gauge" => Ok(DisplayType::GtGauge),
+                "analog_gauge" => Ok(DisplayType::AnalogGauge),
+                "led_gauge" => Ok(DisplayType::LedGauge),
                 "heading_tape" => Ok(DisplayType::Tape),
                 "heading_compass" => Ok(DisplayType::HeadingCompass),
                 "heart_zones" => Ok(DisplayType::HeartZones),

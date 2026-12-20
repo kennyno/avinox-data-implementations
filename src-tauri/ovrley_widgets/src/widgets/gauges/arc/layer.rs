@@ -12,14 +12,15 @@ use crate::model::{scene::ValidatedScenePresentation, types::TrackFillStyle};
 use crate::render::{
     shadow::shadow_paint,
     text::{parse_color, ResolvedTextStyle},
-    track_fill::FillShape,
+    track_fill::{FillShape, TrackFillColor},
 };
 use crate::widgets::gauges::{
-    bar_geometry::ResolvedBarGeometry, validation::ValidatedArcGaugeWidget,
+    bar_geometry::ResolvedBarGeometry,
+    validation::{ValidatedArcGaugeStyle, ValidatedArcGaugeWidget},
 };
 use skia_safe::{
     paint::{Cap, Style},
-    BlendMode, Canvas, Paint, PathBuilder,
+    BlendMode, Canvas, Color, Paint, PathBuilder,
 };
 
 /// GT ticks start this many track thicknesses inside the track's inner edge.
@@ -97,7 +98,7 @@ fn draw_gt_ticks(
     scale: f32,
     text_style: &ResolvedTextStyle,
 ) {
-    let Some(style) = &gauge.gt_style else {
+    let ValidatedArcGaugeStyle::Gt(style) = &gauge.style else {
         return;
     };
     let length = style.tick_length * scale;
@@ -223,6 +224,35 @@ fn draw_bars(
     for segment in segment_geometries(geometry, bars).into_iter().take(count) {
         let inner_geo = inner_segment_geometry(segment, cache.track_border_thickness);
         draw_segment(canvas, inner_geo, inner_thickness, inner_corner, paint);
+    }
+}
+
+/// Paints every LED segment in one flat color, sampled from the fill at the
+/// segment's center, for the cached full-fill raster.
+pub(super) fn draw_led_fill_layer(
+    canvas: &Canvas,
+    cache: &ArcGaugeCache,
+    geometry: ArcGaugeGeometry,
+    color: &TrackFillColor,
+    opacity: f32,
+) {
+    let bars = cache
+        .bar_geometry
+        .expect("LED gauges always carry resolved bar geometry");
+    let border = cache.track_border_thickness;
+    let inner_thickness = (cache.track_thickness - border * 2.0).max(0.0);
+    let inner_corner = (cache.track_corner_radius - border).max(0.0);
+    let mut paint = track_paint(Color::TRANSPARENT);
+    for (index, segment) in segment_geometries(geometry, bars).into_iter().enumerate() {
+        let center = (index as f32 + 0.5) / bars.count as f32;
+        paint.set_color(color.color_at(center, opacity));
+        draw_segment(
+            canvas,
+            inner_segment_geometry(segment, border),
+            inner_thickness,
+            inner_corner,
+            &paint,
+        );
     }
 }
 

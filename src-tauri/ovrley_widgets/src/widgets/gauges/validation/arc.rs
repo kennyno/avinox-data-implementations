@@ -19,6 +19,8 @@ pub const MIN_ARC_ANGLE_DEGREES: f32 = 30.0;
 pub const MAX_ARC_ANGLE_DEGREES: f32 = 360.0;
 pub const CORNER_GAUGE_ANGLE_DEGREES: f32 = 90.0;
 pub const MIN_GT_GAUGE_TICK_COUNT: u32 = 2;
+/// Upper bound of the analog needle width at the hub, in unscaled pixels.
+pub const MAX_ANALOG_NEEDLE_WIDTH: f32 = 100.0;
 
 /// The supported bottom-corner placements for a fixed 90° gauge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +40,36 @@ pub struct ValidatedGtGaugeStyle {
     pub glow: f32,
 }
 
+/// Analog dial decoration: a numbered scale, a redline band and a needle.
+///
+/// The scale labels reuse the gauge's min/max label typography, and
+/// `show_min_max_labels` toggles them, because they replace the two range
+/// labels an arc gauge would otherwise draw.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ValidatedAnalogGaugeStyle {
+    /// Major tick length; minor ticks are drawn at a fixed fraction of it.
+    pub tick_length: f32,
+    pub tick_color: String,
+    pub needle_color: String,
+    /// Needle width at the hub, in unscaled pixels.
+    pub needle_width: f32,
+    /// Scale fraction in 0..=1 where the redline band starts; 1 hides it.
+    pub redline_start: f32,
+    pub redline_color: String,
+}
+
+/// The presentation drawn on top of the shared arc track.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ValidatedArcGaugeStyle {
+    /// Arc and corner gauges: the track and value only.
+    Plain,
+    Gt(ValidatedGtGaugeStyle),
+    Analog(ValidatedAnalogGaugeStyle),
+    /// Always segmented; each lit segment takes one flat color sampled from
+    /// the fill at its center, so a gradient reads as LED color zones.
+    Led,
+}
+
 /// Fully validated arc gauge configuration.
 #[derive(Clone, Debug)]
 pub struct ValidatedArcGaugeWidget {
@@ -50,7 +82,7 @@ pub struct ValidatedArcGaugeWidget {
     pub display_type: DisplayType,
     pub arc_angle: f32,
     pub corner_orientation: Option<ValidatedCornerGaugeOrientation>,
-    pub gt_style: Option<ValidatedGtGaugeStyle>,
+    pub style: ValidatedArcGaugeStyle,
     pub inner_widget_offset_x: f32,
     pub inner_widget_offset_y: f32,
     pub track_thickness: f32,
@@ -89,7 +121,14 @@ pub fn validate_arc_gauge(
     }
 
     let arc_angle = validate_arc_angle(value.arc_angle, &p("arc_angle"))?;
-    validate_arc_shaped_gauge(value, index, DisplayType::Arc, arc_angle, None, None)
+    validate_arc_shaped_gauge(
+        value,
+        index,
+        DisplayType::Arc,
+        arc_angle,
+        None,
+        ValidatedArcGaugeStyle::Plain,
+    )
 }
 
 /// Validates a raw value config as a GT gauge: a rotated arc with ticks and fill glow.
@@ -144,7 +183,99 @@ pub fn validate_gt_gauge(
         DisplayType::GtGauge,
         arc_angle,
         None,
-        Some(gt_style),
+        ValidatedArcGaugeStyle::Gt(gt_style),
+    )
+}
+
+/// Validates a raw value config as an LED gauge: an arc of flat-colored segments.
+pub fn validate_led_gauge(
+    value: ValueConfig,
+    index: usize,
+) -> WidgetResult<ValidatedArcGaugeWidget> {
+    let p = |field: &str| format!("values[{index}].{field}");
+
+    if value.display_type != DisplayType::LedGauge {
+        return Err(WidgetError::Config(format!(
+            "{}: expected led_gauge display_type, got '{}'",
+            p("display_type"),
+            value.display_type.as_str()
+        )));
+    }
+    let track_fill_style = value
+        .track_fill_style
+        .ok_or_else(|| WidgetError::Config(format!("{}: required", p("track_fill_style"))))?;
+    if track_fill_style != TrackFillStyle::Bars {
+        return Err(WidgetError::Config(format!(
+            "{}: led_gauge requires 'bars', got '{}'",
+            p("track_fill_style"),
+            track_fill_style.as_str()
+        )));
+    }
+
+    let arc_angle = validate_arc_angle(value.arc_angle, &p("arc_angle"))?;
+    validate_arc_shaped_gauge(
+        value,
+        index,
+        DisplayType::LedGauge,
+        arc_angle,
+        None,
+        ValidatedArcGaugeStyle::Led,
+    )
+}
+
+/// Validates a raw value config as an analog dial: an arc with a numbered scale and a needle.
+pub fn validate_analog_gauge(
+    value: ValueConfig,
+    index: usize,
+) -> WidgetResult<ValidatedArcGaugeWidget> {
+    let p = |field: &str| format!("values[{index}].{field}");
+
+    if value.display_type != DisplayType::AnalogGauge {
+        return Err(WidgetError::Config(format!(
+            "{}: expected analog_gauge display_type, got '{}'",
+            p("display_type"),
+            value.display_type.as_str()
+        )));
+    }
+
+    let arc_angle = validate_arc_angle(value.arc_angle, &p("arc_angle"))?;
+    let tick_length = require_f32(value.tick_length, &p("tick_length"))?;
+    if tick_length < 0.0 {
+        return Err(WidgetError::Config(format!(
+            "{}: must be >= 0, got {tick_length}",
+            p("tick_length")
+        )));
+    }
+    let needle_width = require_f32(value.needle_width, &p("needle_width"))?;
+    if !(needle_width > 0.0 && needle_width <= MAX_ANALOG_NEEDLE_WIDTH) {
+        return Err(WidgetError::Config(format!(
+            "{}: must be > 0 and <= {MAX_ANALOG_NEEDLE_WIDTH}, got {needle_width}",
+            p("needle_width")
+        )));
+    }
+    let redline_start = require_f32(value.redline_start, &p("redline_start"))?;
+    if !(0.0..=1.0).contains(&redline_start) {
+        return Err(WidgetError::Config(format!(
+            "{}: must be 0.0..1.0, got {redline_start}",
+            p("redline_start")
+        )));
+    }
+    let analog_style = ValidatedAnalogGaugeStyle {
+        tick_length,
+        tick_color: require_hex_color(value.tick_color.as_deref(), &p("tick_color"))?,
+        needle_color: require_hex_color(value.needle_color.as_deref(), &p("needle_color"))?,
+        needle_width,
+        redline_start,
+        redline_color: require_hex_color(value.redline_color.as_deref(), &p("redline_color"))?,
+    };
+
+    validate_arc_shaped_gauge(
+        value,
+        index,
+        DisplayType::AnalogGauge,
+        arc_angle,
+        None,
+        ValidatedArcGaugeStyle::Analog(analog_style),
     )
 }
 
@@ -196,7 +327,7 @@ pub fn validate_corner_gauge(
         DisplayType::Corner,
         CORNER_GAUGE_ANGLE_DEGREES,
         Some(corner_orientation),
-        None,
+        ValidatedArcGaugeStyle::Plain,
     )
 }
 
@@ -206,7 +337,7 @@ fn validate_arc_shaped_gauge(
     display_type: DisplayType,
     arc_angle: f32,
     corner_orientation: Option<ValidatedCornerGaugeOrientation>,
-    gt_style: Option<ValidatedGtGaugeStyle>,
+    style: ValidatedArcGaugeStyle,
 ) -> WidgetResult<ValidatedArcGaugeWidget> {
     let p = |field: &str| format!("values[{index}].{field}");
 
@@ -279,7 +410,7 @@ fn validate_arc_shaped_gauge(
     let track_empty_color =
         require_hex_color(value.track_empty_color.as_deref(), &p("track_empty_color"))?;
     // GT gauges keep a solid fill; their glow is tinted with that single color.
-    let track_filled_color = if gt_style.is_some() {
+    let track_filled_color = if matches!(style, ValidatedArcGaugeStyle::Gt(_)) {
         TrackFillColor::Solid(require_hex_color(
             value.track_filled_color.as_deref(),
             &p("track_filled_color"),
@@ -326,7 +457,7 @@ fn validate_arc_shaped_gauge(
         display_type,
         arc_angle,
         corner_orientation,
-        gt_style,
+        style,
         inner_widget_offset_x,
         inner_widget_offset_y,
         track_thickness,

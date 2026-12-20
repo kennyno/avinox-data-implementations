@@ -10,6 +10,7 @@ import { FontSection, UnitsControlRow } from '../widgetEditorSections'
 import { ColorField, SelectField, SliderField, ToggleField } from '../widgetFormControls'
 import { BarFillStyleDetails, BarFillStyleField } from './BarFillStyleControls'
 import TrackStyleSection from './TrackStyleSection'
+import AnalogDialSection from './AnalogDialSection'
 import { getArcBarGapMax, getArcTrackCornerRadiusMax, getSuggestedArcBarGeometry, getArcTrackDimensions } from '../../utils/gaugeGeometry'
 import { buildMetricUnitUpdate } from '@/lib/widget/altitude'
 import { useTranslation } from 'react-i18next'
@@ -49,6 +50,9 @@ export default function ArcDisplaySection({ widget, updateWidgetData, updateWidg
   const displayType = widget.data.display_type
   const isCornerGauge = displayType === 'corner'
   const isGtGauge = displayType === 'gt_gauge'
+  const isAnalogGauge = displayType === 'analog_gauge'
+  // LED segments are always bars.
+  const isLedGauge = displayType === 'led_gauge'
   const arcData = useMemo(() => widget.data.display_variants?.[displayType] ?? {}, [displayType, widget.data.display_variants])
   const updateArc = useDisplayVariantUpdater(widget, displayType, updateWidgetData)
   const updateArcDraft = useDisplayVariantUpdater(widget, displayType, updateWidgetDraft)
@@ -154,7 +158,7 @@ export default function ArcDisplaySection({ widget, updateWidgetData, updateWidg
             data={arcData}
             suggestBarGeometry={(data) => suggestArcBarGeometry(data, displayType)}
             updateVariant={updateArc}
-            disabled={isGtGauge}
+            disabled={isGtGauge || isLedGauge}
           />
           <SliderField
             editable
@@ -195,6 +199,15 @@ export default function ArcDisplaySection({ widget, updateWidgetData, updateWidg
           ) : null}
         </div>
       </div>
+
+      {isAnalogGauge ? (
+        <AnalogDialSection
+          data={arcData}
+          updateVariant={updateArc}
+          updateVariantDraft={updateArcDraft}
+          onCommit={() => commitWidgetDraft(widget.id)}
+        />
+      ) : null}
 
       <TrackStyleSection
         data={arcData}
@@ -278,7 +291,7 @@ export default function ArcDisplaySection({ widget, updateWidgetData, updateWidg
       <div className="space-y-4">
         <SectionHeading
           icon={Tags}
-          title={t('widget-editor.minmaxLabels', 'Min/Max Labels')}
+          title={isAnalogGauge ? t('widget-editor.scaleLabels', 'Scale Labels') : t('widget-editor.minmaxLabels', 'Min/Max Labels')}
           trailing={
             <ToggleField checked={arcData.show_min_max_labels} onCheckedChange={(show_min_max_labels) => updateArc({ show_min_max_labels })} />
           }

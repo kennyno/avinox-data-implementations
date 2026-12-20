@@ -7,7 +7,7 @@
 use super::geometry::ArcGaugeGeometry;
 use crate::model::scene::ValidatedScenePresentation;
 use crate::render::text::{origin_x_for_centered_text, rgba_color, ResolvedTextStyle};
-use crate::widgets::gauges::validation::ValidatedArcGaugeWidget;
+use crate::widgets::gauges::validation::{ValidatedArcGaugeStyle, ValidatedArcGaugeWidget};
 
 pub(crate) const LINE_HEIGHT: f32 = 0.92;
 const UNIT_RATIO: f32 = 0.28;
@@ -32,7 +32,7 @@ pub(crate) fn unit_font_size(text_style: &ResolvedTextStyle, scale: f32) -> f32 
 
 /// Resolves the vertical value/unit spacing for the gauge's presentation.
 pub(crate) fn value_unit_gap(gauge: &ValidatedArcGaugeWidget, font_size: f32, scale: f32) -> f32 {
-    let ratio = if gauge.gt_style.is_some() {
+    let ratio = if matches!(gauge.style, ValidatedArcGaugeStyle::Gt(_)) {
         GT_GAP_RATIO
     } else {
         GAP_RATIO

@@ -1,4 +1,5 @@
 //! Shared arc/corner track cache, range labels and inner value/unit layout.
+mod analog;
 mod geometry;
 pub(crate) mod inner_widget;
 mod layer;
@@ -9,7 +10,7 @@ use super::{
     bar_geometry::{scale_bar_geometry, ResolvedBarGeometry},
     frame::{prepare_text, raster_bounds, ArcValueLayout, GaugeFrameLayout, TextRun},
     metric::format_gauge_label,
-    validation::{ValidatedArcGaugeWidget, MAX_ARC_ANGLE_DEGREES},
+    validation::{ValidatedArcGaugeStyle, ValidatedArcGaugeWidget, MAX_ARC_ANGLE_DEGREES},
 };
 use crate::{
     error::WidgetResult,
@@ -22,6 +23,8 @@ use crate::{
     render::track_fill::TrackFill,
     widgets::value::preview::SHAPE_COLOR_TYPE,
 };
+use analog::AnalogNeedle;
+pub use analog::{analog_scale, AnalogTick};
 pub use geometry::{
     arc_gauge_geometry, arc_point, arc_radius, arc_start_end_angles, corner_gauge_geometry,
     corner_start_end_angles, gt_gauge_geometry, gt_start_end_angles, ArcGaugeGeometry,
@@ -62,6 +65,8 @@ pub struct ArcGaugeCache {
     pub unit_font_size: f32,
     /// GT fill glow intensity; zero for arc and corner gauges.
     pub glow: f32,
+    /// Analog dial needle, drawn above the fill on every frame.
+    pub needle: Option<AnalogNeedle>,
     pub inner_widget_gap: f32,
     pub inner_widget_offset_x: f32,
     pub inner_widget_offset_y: f32,
@@ -89,6 +94,8 @@ pub(crate) struct ArcGaugeMeasure {
     has_unit: bool,
     unit_font_size: f32,
     glow: f32,
+    analog_ticks: Vec<AnalogTick>,
+    needle: Option<AnalogNeedle>,
     inner_widget_gap: f32,
     inner_widget_offset_x: f32,
     inner_widget_offset_y: f32,
@@ -109,17 +116,24 @@ pub(crate) fn measure_arc_gauge(
     let border = gauge.track_border_thickness * scale;
     let corner = gauge.track_corner_radius * scale;
     // GT rotation is resolved into the cached angles once, never applied per frame.
-    let geometry = match (gauge.corner_orientation, &gauge.gt_style) {
+    let geometry = match (gauge.corner_orientation, &gauge.style) {
         (Some(orientation), _) => {
             corner_gauge_geometry(width, height, orientation, thickness, corner, border)
         }
-        (None, Some(_)) => gt_gauge_geometry(width, height, gauge.arc_angle, thickness, border),
-        (None, None) => arc_gauge_geometry(width, height, gauge.arc_angle, thickness, border),
+        (None, ValidatedArcGaugeStyle::Gt(_)) => {
+            gt_gauge_geometry(width, height, gauge.arc_angle, thickness, border)
+        }
+        (
+            None,
+            ValidatedArcGaugeStyle::Plain
+            | ValidatedArcGaugeStyle::Analog(_)
+            | ValidatedArcGaugeStyle::Led,
+        ) => arc_gauge_geometry(width, height, gauge.arc_angle, thickness, border),
     };
     let text_style = validated_value_style(&gauge.inner_value, scene, scale);
     let value_font = resolve_font(fonts, text_style.font_name.as_deref(), text_style.font_size)?;
     // GT gauges always render a continuous fill, whatever track style is configured.
-    let (track_fill_style, bars) = if gauge.gt_style.is_some() {
+    let (track_fill_style, bars) = if matches!(gauge.style, ValidatedArcGaugeStyle::Gt(_)) {
         (TrackFillStyle::Fill, None)
     } else {
         (
@@ -146,24 +160,60 @@ pub(crate) fn measure_arc_gauge(
         shadow.offset((scene.shadow_distance * scale, scene.shadow_distance * scale));
         bounds.join(shadow);
     }
-    let glow = gauge.gt_style.as_ref().map_or(0.0, |style| style.glow);
+    let glow = match &gauge.style {
+        ValidatedArcGaugeStyle::Gt(style) => style.glow,
+        ValidatedArcGaugeStyle::Plain
+        | ValidatedArcGaugeStyle::Analog(_)
+        | ValidatedArcGaugeStyle::Led => 0.0,
+    };
     if glow > 0.0 {
         let mut halo = content;
         let extent = layer::glow_sigma(thickness) * 3.0;
         halo.outset((extent, extent));
         bounds.join(halo);
     }
+    let (analog_ticks, needle) = match &gauge.style {
+        ValidatedArcGaugeStyle::Analog(style) => {
+            let ticks = analog_scale(
+                gauge.metric,
+                Some(gauge.inner_value.display_unit.as_str()),
+                range,
+                altitude_offset_m,
+            );
+            let needle = AnalogNeedle::new(gauge, style, geometry, scene, &text_style);
+            let (ink, reach) = needle.bounds(geometry);
+            content.join(ink);
+            bounds.join(reach);
+            (ticks, Some(needle))
+        }
+        ValidatedArcGaugeStyle::Plain
+        | ValidatedArcGaugeStyle::Gt(_)
+        | ValidatedArcGaugeStyle::Led => (Vec::new(), None),
+    };
     let mut texts = Vec::new();
     if gauge.show_min_max_labels {
-        texts.extend(arc_labels(
-            gauge,
-            geometry,
-            scale,
-            fonts,
-            range,
-            &text_style,
-            altitude_offset_m,
-        )?);
+        match &gauge.style {
+            ValidatedArcGaugeStyle::Analog(style) => texts.extend(analog_labels(
+                gauge,
+                style,
+                geometry,
+                &analog_ticks,
+                scale,
+                fonts,
+                &text_style,
+            )?),
+            ValidatedArcGaugeStyle::Plain
+            | ValidatedArcGaugeStyle::Gt(_)
+            | ValidatedArcGaugeStyle::Led => texts.extend(arc_labels(
+                gauge,
+                geometry,
+                scale,
+                fonts,
+                range,
+                &text_style,
+                altitude_offset_m,
+            )?),
+        }
     }
     let unit_size = unit_font_size(&text_style, scale);
     if let Some(text) = unit_text {
@@ -196,6 +246,8 @@ pub(crate) fn measure_arc_gauge(
         has_unit: unit_text.is_some(),
         unit_font_size: unit_size,
         glow,
+        analog_ticks,
+        needle,
         inner_widget_gap,
         inner_widget_offset_x: gauge.inner_widget_offset_x * scale,
         inner_widget_offset_y: gauge.inner_widget_offset_y * scale,
@@ -254,6 +306,17 @@ impl ArcGaugeMeasure {
                     scene.scale,
                     &self.text_style,
                 );
+                if let ValidatedArcGaugeStyle::Analog(style) = &gauge.style {
+                    analog::draw_analog_scale(
+                        canvas,
+                        gauge,
+                        style,
+                        self.local_geometry,
+                        &self.analog_ticks,
+                        scene.scale,
+                        &self.text_style,
+                    );
+                }
                 for text in &self.texts {
                     text.draw(canvas);
                 }
@@ -290,6 +353,7 @@ impl ArcGaugeMeasure {
             has_unit: self.has_unit,
             unit_font_size: self.unit_font_size,
             glow: self.glow,
+            needle: self.needle,
             inner_widget_gap: self.inner_widget_gap,
             inner_widget_offset_x: self.inner_widget_offset_x,
             inner_widget_offset_y: self.inner_widget_offset_y,
@@ -300,7 +364,20 @@ impl ArcGaugeMeasure {
             raster_scale,
             bounds,
             (self.x, self.y),
-            |canvas, paint| layer::draw_full_fill_layer(canvas, &cache, local, paint),
+            |canvas, paint| match gauge.style {
+                ValidatedArcGaugeStyle::Led => layer::draw_led_fill_layer(
+                    canvas,
+                    &cache,
+                    local,
+                    &gauge.track_filled_color,
+                    paint.alpha_f(),
+                ),
+                ValidatedArcGaugeStyle::Plain
+                | ValidatedArcGaugeStyle::Gt(_)
+                | ValidatedArcGaugeStyle::Analog(_) => {
+                    layer::draw_full_fill_layer(canvas, &cache, local, paint)
+                }
+            },
         )?;
         Ok(cache)
     }
@@ -356,7 +433,56 @@ impl ArcGaugeCache {
         if fill01 > 0.0 && self.geometry.radius > 0.0 {
             layer::draw_fill(canvas, self, self.geometry, fill01);
         }
+        if let Some(needle) = &self.needle {
+            needle.draw(canvas, self.geometry, fill01);
+        }
     }
+}
+
+/// Typography shared by the range labels and the analog scale labels.
+fn range_label_style(
+    gauge: &ValidatedArcGaugeWidget,
+    scale: f32,
+    fonts: &dyn FontResolver,
+    text_style: &ResolvedTextStyle,
+) -> WidgetResult<(ResolvedTextStyle, Font)> {
+    let font_size = gauge.min_max_label_font_size * scale;
+    let font = resolve_font(fonts, Some(&gauge.min_max_label_font), font_size)?;
+    let mut style = text_style.clone();
+    style.font_name = Some(gauge.min_max_label_font.clone());
+    style.font_size = font_size;
+    style.line_height = font_size * LINE_HEIGHT;
+    style.color = parse_color(&gauge.min_max_label_color, text_style.opacity);
+    Ok((style, font))
+}
+
+/// Centers each label on its anchor point.
+fn centered_label(
+    text: &str,
+    anchor: Point,
+    style: &ResolvedTextStyle,
+    font: &Font,
+    fonts: &dyn FontResolver,
+) -> WidgetResult<TextRun> {
+    let mut style = style.clone();
+    style.x = origin_x_for_centered_text(text, anchor.x, font);
+    style.y = anchor.y - style.line_height * 0.5;
+    prepare_text(text, text, style, fonts)
+}
+
+fn analog_labels(
+    gauge: &ValidatedArcGaugeWidget,
+    analog: &crate::widgets::gauges::validation::ValidatedAnalogGaugeStyle,
+    geometry: ArcGaugeGeometry,
+    ticks: &[AnalogTick],
+    scale: f32,
+    fonts: &dyn FontResolver,
+    text_style: &ResolvedTextStyle,
+) -> WidgetResult<Vec<TextRun>> {
+    let (style, font) = range_label_style(gauge, scale, fonts, text_style)?;
+    analog::analog_label_anchors(gauge, analog, geometry, ticks, scale, style.font_size)
+        .map(|(text, anchor)| centered_label(text, anchor, &style, &font, fonts))
+        .collect()
 }
 
 fn arc_labels(
@@ -368,13 +494,8 @@ fn arc_labels(
     text_style: &ResolvedTextStyle,
     altitude_offset_m: f64,
 ) -> WidgetResult<Vec<TextRun>> {
-    let font_size = gauge.min_max_label_font_size * scale;
-    let font = resolve_font(fonts, Some(&gauge.min_max_label_font), font_size)?;
-    let mut style = text_style.clone();
-    style.font_name = Some(gauge.min_max_label_font.clone());
-    style.font_size = font_size;
-    style.line_height = font_size * LINE_HEIGHT;
-    style.color = parse_color(&gauge.min_max_label_color, text_style.opacity);
+    let (style, font) = range_label_style(gauge, scale, fonts, text_style)?;
+    let font_size = style.font_size;
     let unit = Some(gauge.inner_value.display_unit.as_str());
     let min_label = format_gauge_label(gauge.metric, unit, range.0 + altitude_offset_m);
     let max_label = format_gauge_label(gauge.metric, unit, range.1 + altitude_offset_m);
@@ -395,10 +516,7 @@ fn arc_labels(
         .into_iter()
         .map(|(text, angle)| {
             let anchor = arc_point(geometry.center_x, geometry.center_y, radius, angle);
-            let mut style = style.clone();
-            style.x = origin_x_for_centered_text(text, anchor.x, &font);
-            style.y = anchor.y - style.line_height * 0.5;
-            prepare_text(text, text, style, fonts)
+            centered_label(text, anchor, &style, &font, fonts)
         })
         .collect()
 }

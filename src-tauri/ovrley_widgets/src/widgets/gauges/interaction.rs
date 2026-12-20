@@ -5,7 +5,10 @@ use super::{
     },
     frame::GaugeLayout,
     metric::sample_gauge,
-    validation::{ValidatedGauge, ValidatedLinearGaugeOrientation},
+    validation::{
+        ValidatedArcGaugeStyle, ValidatedGauge, ValidatedLinearGaugeOrientation,
+        MAX_ANALOG_NEEDLE_WIDTH,
+    },
 };
 use crate::{
     activity::ActivitySampler,
@@ -50,6 +53,8 @@ pub struct ResizeVariant {
     pub bar_gap: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tick_length: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needle_width: Option<f32>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -137,6 +142,7 @@ pub fn resize_gauge(
                         min_max_label_font_size: None,
                         bar_gap: config.bar_geometry.map(|bars| bars.gap),
                         tick_length: None,
+                        needle_width: None,
                     },
                 )
             }
@@ -162,8 +168,16 @@ pub fn resize_gauge(
                     (config.inner_widget_offset_y * factor).clamp(-10_000.0, 10_000.0);
                 config.min_max_label_font_size =
                     (config.min_max_label_font_size * factor).clamp(6.0, 50.0);
-                if let Some(style) = config.gt_style.as_mut() {
-                    style.tick_length = (style.tick_length * factor).clamp(0.0, 100.0);
+                match &mut config.style {
+                    ValidatedArcGaugeStyle::Plain | ValidatedArcGaugeStyle::Led => {}
+                    ValidatedArcGaugeStyle::Gt(style) => {
+                        style.tick_length = (style.tick_length * factor).clamp(0.0, 100.0);
+                    }
+                    ValidatedArcGaugeStyle::Analog(style) => {
+                        style.tick_length = (style.tick_length * factor).clamp(0.0, 100.0);
+                        style.needle_width =
+                            (style.needle_width * factor).clamp(1.0, MAX_ANALOG_NEEDLE_WIDTH);
+                    }
                 }
                 let bars = config.bar_geometry;
                 (config.track_corner_radius, config.bar_geometry) = resolve_arc_track_geometry(
@@ -193,7 +207,17 @@ pub fn resize_gauge(
                         inner_widget_offset_y: Some(config.inner_widget_offset_y),
                         min_max_label_font_size: Some(config.min_max_label_font_size),
                         bar_gap: config.bar_geometry.map(|bars| bars.gap),
-                        tick_length: config.gt_style.as_ref().map(|style| style.tick_length),
+                        tick_length: match &config.style {
+                            ValidatedArcGaugeStyle::Plain | ValidatedArcGaugeStyle::Led => None,
+                            ValidatedArcGaugeStyle::Gt(style) => Some(style.tick_length),
+                            ValidatedArcGaugeStyle::Analog(style) => Some(style.tick_length),
+                        },
+                        needle_width: match &config.style {
+                            ValidatedArcGaugeStyle::Analog(style) => Some(style.needle_width),
+                            ValidatedArcGaugeStyle::Plain
+                            | ValidatedArcGaugeStyle::Gt(_)
+                            | ValidatedArcGaugeStyle::Led => None,
+                        },
                     },
                 )
             }

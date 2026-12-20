@@ -10,8 +10,8 @@ use crate::render::text::parse_color;
 use crate::widgets::value::preview::SHAPE_COLOR_TYPE;
 use serde::{Deserialize, Serialize};
 use skia_safe::{
-    gradient, paint::Style, Canvas, ClipOp, Color4f, Matrix, Paint, Path, Point, RRect, Rect,
-    Shader, TileMode,
+    gradient, paint::Style, Canvas, ClipOp, Color, Color4f, Matrix, Paint, Path, Point, RRect,
+    Rect, Shader, TileMode,
 };
 
 pub const MIN_GRADIENT_STOPS: usize = 2;
@@ -71,6 +71,40 @@ impl TrackFillColor {
             Self::Solid(color) => color,
             Self::Gradient(stops) => &stops[0].color,
         }
+    }
+
+    /// The single color at `fraction` (0..=1) along the track, interpolated between
+    /// the surrounding stops in the same sRGB space as the gradient shader.
+    pub fn color_at(&self, fraction: f32, opacity: f32) -> Color {
+        let stops = match self {
+            Self::Solid(color) => return parse_color(color, opacity),
+            Self::Gradient(stops) => stops,
+        };
+        let fraction = fraction.clamp(0.0, 1.0);
+        let (before, after) = match stops.iter().position(|stop| stop.offset >= fraction) {
+            None => (stops.len() - 1, stops.len() - 1),
+            Some(0) => (0, 0),
+            Some(index) => (index - 1, index),
+        };
+        let (before, after) = (&stops[before], &stops[after]);
+        let span = after.offset - before.offset;
+        let t = if span > 0.0 {
+            (fraction - before.offset) / span
+        } else {
+            0.0
+        };
+        let (from, to) = (
+            Color4f::from(parse_color(&before.color, 1.0)),
+            Color4f::from(parse_color(&after.color, 1.0)),
+        );
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        Color4f::new(
+            mix(from.r, to.r),
+            mix(from.g, to.g),
+            mix(from.b, to.b),
+            mix(from.a, to.a) * opacity.clamp(0.0, 1.0),
+        )
+        .to_color()
     }
 
     /// Fill paint whose gradient runs along a straight track from `start` to `end`.
@@ -284,6 +318,29 @@ mod tests {
         assert!(validate(vec![stop(0.0, "blue"), stop(1.0, "#0000ff")]).is_err());
         assert!(validate_track_fill_color(Some("#fff000"), None, Some(stops()), p).is_err());
         assert!(validate_track_fill_color(Some("#fff000"), Some(false), None, p).is_err());
+    }
+
+    #[test]
+    fn color_at_samples_solid_and_gradient_fills() {
+        let solid = TrackFillColor::Solid("#336699".into());
+        assert_eq!(
+            solid.color_at(0.7, 0.5),
+            Color::from_argb(128, 0x33, 0x66, 0x99)
+        );
+
+        let fill = TrackFillColor::Gradient(vec![
+            stop(0.2, "#00ff00"),
+            stop(0.6, "#ff0000"),
+            stop(1.0, "#0000ff"),
+        ]);
+        // Before the first and after the last stop the end colors clamp.
+        assert_eq!(fill.color_at(0.0, 1.0), Color::from_rgb(0, 255, 0));
+        assert_eq!(fill.color_at(1.0, 1.0), Color::from_rgb(0, 0, 255));
+        assert_eq!(fill.color_at(0.6, 1.0), Color::from_rgb(255, 0, 0));
+        let halfway = fill.color_at(0.4, 1.0);
+        assert!(
+            halfway.r().abs_diff(128) <= 1 && halfway.g().abs_diff(128) <= 1 && halfway.b() == 0
+        );
     }
 
     #[test]

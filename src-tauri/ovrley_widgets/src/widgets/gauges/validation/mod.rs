@@ -3,9 +3,10 @@ mod arc;
 mod linear;
 
 pub use arc::{
-    validate_arc_gauge, validate_corner_gauge, validate_gt_gauge, ValidatedArcGaugeWidget,
+    validate_analog_gauge, validate_arc_gauge, validate_corner_gauge, validate_gt_gauge,
+    validate_led_gauge, ValidatedAnalogGaugeStyle, ValidatedArcGaugeStyle, ValidatedArcGaugeWidget,
     ValidatedCornerGaugeOrientation, ValidatedGtGaugeStyle, CORNER_GAUGE_ANGLE_DEGREES,
-    MAX_ARC_ANGLE_DEGREES, MIN_ARC_ANGLE_DEGREES, MIN_GT_GAUGE_TICK_COUNT,
+    MAX_ANALOG_NEEDLE_WIDTH, MAX_ARC_ANGLE_DEGREES, MIN_ARC_ANGLE_DEGREES, MIN_GT_GAUGE_TICK_COUNT,
 };
 pub use linear::{
     validate_linear_gauge, ValidatedLinearGaugeLabelPosition, ValidatedLinearGaugeOrientation,
@@ -37,6 +38,8 @@ impl ValidatedGauge {
             DisplayType::Arc => Ok(Self::Arc(validate_arc_gauge(widget, 0)?)),
             DisplayType::Corner => Ok(Self::Arc(validate_corner_gauge(widget, 0)?)),
             DisplayType::GtGauge => Ok(Self::Arc(validate_gt_gauge(widget, 0)?)),
+            DisplayType::AnalogGauge => Ok(Self::Arc(validate_analog_gauge(widget, 0)?)),
+            DisplayType::LedGauge => Ok(Self::Arc(validate_led_gauge(widget, 0)?)),
             _ => Err(WidgetError::Config("unsupported gauge display type".into())),
         }
     }

@@ -158,6 +158,14 @@ pub struct ValueConfig {
     #[serde(default)]
     pub glow: Option<f32>,
     #[serde(default)]
+    pub needle_color: Option<String>,
+    #[serde(default)]
+    pub needle_width: Option<f32>,
+    #[serde(default)]
+    pub redline_start: Option<f32>,
+    #[serde(default)]
+    pub redline_color: Option<String>,
+    #[serde(default)]
     pub inner_widget_offset_x: Option<f32>,
     #[serde(default)]
     pub inner_widget_offset_y: Option<f32>,

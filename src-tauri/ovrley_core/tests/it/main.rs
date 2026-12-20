@@ -9,6 +9,7 @@ mod common;
 
 mod activity_extraction_tests;
 mod activity_tests;
+mod analog_gauge_tests;
 mod arc_gauge_tests;
 mod backdrop_contract_tests;
 mod batch_render_tests;
@@ -42,6 +43,7 @@ mod heading_widget_tests;
 mod igc_activity;
 mod lap_timer_tests;
 mod lean_angle_tests;
+mod led_gauge_tests;
 mod linear_gauge_tests;
 mod manifest_activity_tests;
 mod map_frame_copy_tests;

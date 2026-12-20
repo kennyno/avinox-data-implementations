@@ -286,6 +286,8 @@ impl<'de> Deserialize<'de> for WidgetRequest {
                     | crate::model::types::DisplayType::Arc
                     | crate::model::types::DisplayType::Corner
                     | crate::model::types::DisplayType::GtGauge
+                    | crate::model::types::DisplayType::AnalogGauge
+                    | crate::model::types::DisplayType::LedGauge
             ) {
                 Self::Gauge(request)
             } else {

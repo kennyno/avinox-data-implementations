@@ -135,6 +135,8 @@ fn every_family_preview() -> Vec<(PreviewSession, Value)> {
         gauge_preview("arc", "speed", "horizontal", "fill"),
         gauge_preview("corner", "speed", "bottom-left", "fill"),
         gauge_preview("gt_gauge", "speed", "bottom-left", "fill"),
+        gauge_preview("analog_gauge", "speed", "bottom-left", "fill"),
+        gauge_preview("led_gauge", "speed", "bottom-left", "bars"),
     ];
     for kind in ["course", "elevation", "diving_profile", "rolling_chart", "backdrop", "raster", "speed", "time"] {
         let (preview, mut request) = lean_angle_preview();
@@ -727,13 +729,13 @@ fn atlas_frames_reassemble_overlapping_rotated_widgets_of_every_family_into_the_
         config[collection].as_array_mut().unwrap().push(widget);
     }
     let config = validate_render_config_with_resources(parse_config_value(&config).unwrap(), Some(&resources)).unwrap();
-    assert_eq!(config.values.len(), 17, "every value family is exported");
+    assert_eq!(config.values.len(), 19, "every value family is exported");
 
     let atlas = assert_atlas_frames_match_the_full_frame("every family", &config, &every_family_parsed_activity());
     // Every layer is visible; neighbouring widgets either share a slot or overlay in layer order.
     let mut layers: Vec<_> = atlas.slots().iter().flat_map(|slot| slot.layers.clone()).collect();
     layers.sort_unstable();
-    assert_eq!(layers, (0..24).collect::<Vec<_>>());
+    assert_eq!(layers, (0..26).collect::<Vec<_>>());
     assert!(overlapping_widgets_are_planned(&atlas), "every family: {atlas:?}");
 }
 
@@ -1357,7 +1359,10 @@ fn gauge_preview(
         "prefix": "", "suffix": "", "decimals": 0,
     });
     request["widget"].as_object_mut().unwrap().extend(
-        json!({"tick_count": 11, "tick_length": 14, "tick_color": "#8c8c8c", "glow": 0.6})
+        json!({
+            "tick_count": 11, "tick_length": 14, "tick_color": "#8c8c8c", "glow": 0.6,
+            "needle_color": "#ff5a1f", "needle_width": 6, "redline_start": 0.75, "redline_color": "#e5383b",
+        })
             .as_object()
             .unwrap()
             .clone(),
@@ -1399,6 +1404,10 @@ fn gauges_match_export_pixels_sampling_cache_revisions_and_activity_replacement(
         ("corner", "altitude", "bottom-right", "bars", false),
         ("gt_gauge", "speed", "bottom-left", "fill", false),
         ("gt_gauge", "power", "bottom-left", "bars", false),
+        ("analog_gauge", "speed", "bottom-left", "fill", false),
+        ("analog_gauge", "power", "bottom-left", "bars", true),
+        ("led_gauge", "speed", "bottom-left", "bars", false),
+        ("led_gauge", "power", "bottom-left", "bars", true),
     ] {
         let (mut preview, mut request) = gauge_preview(display, metric, placement, fill);
         request["widget"]["track_filled_gradient"] = json!(gradient);
@@ -1519,6 +1528,8 @@ fn gauge_resize_preserves_opposite_corners_and_commits_fractional_geometry_durin
         ("corner", "bottom-left", "fill"),
         ("corner", "bottom-right", "bars"),
         ("gt_gauge", "bottom-left", "fill"),
+        ("analog_gauge", "bottom-left", "fill"),
+        ("led_gauge", "bottom-left", "bars"),
     ] {
         let (mut preview, mut origin) = gauge_preview(display, "speed", placement, fill);
         origin["widget"]["track_corner_radius"] = json!(9);
@@ -1565,10 +1576,15 @@ fn gauge_resize_preserves_opposite_corners_and_commits_fractional_geometry_durin
                             (patch["font_size"].as_f64().unwrap() - 60.0 * factor).abs() < 0.001
                         );
                     }
-                    if display == "gt_gauge" {
+                    if matches!(display, "gt_gauge" | "analog_gauge") {
                         assert!((variant["tick_length"].as_f64().unwrap() - 14.0 * factor).abs() < 0.001);
                     } else {
                         assert!(variant.get("tick_length").is_none());
+                    }
+                    if display == "analog_gauge" {
+                        assert!((variant["needle_width"].as_f64().unwrap() - 6.0 * factor).abs() < 0.001);
+                    } else {
+                        assert!(variant.get("needle_width").is_none());
                     }
                     let mut live = origin.clone();
                     for (key, value) in patch.as_object().unwrap() {

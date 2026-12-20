@@ -448,6 +448,122 @@ describe('MetricWidgetEditor arc gauge controls', () => {
   })
 })
 
+describe('MetricWidgetEditor analog gauge controls', () => {
+  test('adds dial controls and names the labels after the scale', () => {
+    const updateWidgetData = vi.fn()
+    render(
+      <MetricWidgetEditor
+        widget={makeWidget('speed', {
+          display_type: 'analog_gauge',
+          font: 'Arial.ttf',
+          font_size: 44,
+          color: '#ffffff',
+          show_units: true,
+          unit_color: '#ffffff',
+          display_unit: 'kmh',
+          display_variants: {
+            analog_gauge: {
+              width: 240,
+              height: 240,
+              rotation: 0,
+              arc_angle: 240,
+              tick_length: 14,
+              tick_color: '#ffffff',
+              needle_color: '#ff5a1f',
+              needle_width: 6,
+              redline_start: 0.8,
+              redline_color: '#e5383b',
+              inner_widget_offset_x: 0,
+              inner_widget_offset_y: 50,
+              track_thickness: 4,
+              track_corner_radius: 2,
+              track_border_thickness: 0,
+              track_border_color: '#ffffff',
+              track_empty_color: '#ffffff',
+              track_empty_opacity: 0.35,
+              track_filled_color: '#ff5a1f',
+              track_filled_opacity: 0.9,
+              track_fill_flat: false,
+              show_min_max_labels: true,
+              min_max_label_font: 'Arial.ttf',
+              min_max_label_font_size: 16,
+              min_max_label_color: '#ffffff',
+            },
+          },
+        })}
+        updateWidgetData={updateWidgetData}
+        setNumericField={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Arc Angle')).toBeInTheDocument()
+    expect(screen.getByText('Dial')).toBeInTheDocument()
+    expect(screen.getByText('Tick Length')).toBeInTheDocument()
+    expect(screen.getByText('Needle Width')).toBeInTheDocument()
+    expect(screen.getByText('Needle Color')).toBeInTheDocument()
+    expect(screen.getByText('Redline Start')).toBeInTheDocument()
+    expect(screen.getByText('Redline Color')).toBeInTheDocument()
+    expect(screen.getByText('Scale Labels')).toBeInTheDocument()
+    expect(screen.queryByText('Min/Max Labels')).not.toBeInTheDocument()
+  })
+})
+
+describe('MetricWidgetEditor LED gauge controls', () => {
+  test('keeps the segment controls and locks the track to bars', () => {
+    render(
+      <MetricWidgetEditor
+        widget={makeWidget('speed', {
+          display_type: 'led_gauge',
+          font: 'Arial.ttf',
+          font_size: 64,
+          color: '#ffffff',
+          show_units: true,
+          unit_color: '#ffffff',
+          display_unit: 'kmh',
+          display_variants: {
+            led_gauge: {
+              width: 240,
+              height: 240,
+              rotation: 0,
+              arc_angle: 240,
+              track_fill_style: 'bars',
+              bar_count: 20,
+              bar_gap: 5,
+              inner_widget_offset_x: 0,
+              inner_widget_offset_y: 0,
+              track_thickness: 22,
+              track_corner_radius: 3,
+              track_border_thickness: 0,
+              track_border_color: '#ffffff',
+              track_empty_color: '#ffffff',
+              track_empty_opacity: 0.12,
+              track_filled_color: '#1d9e75',
+              track_filled_opacity: 1,
+              track_filled_gradient: true,
+              track_filled_gradient_stops: [
+                { offset: 0, color: '#1d9e75' },
+                { offset: 1, color: '#e24b4a' },
+              ],
+              track_fill_flat: false,
+              show_min_max_labels: false,
+              min_max_label_font: 'Arial.ttf',
+              min_max_label_font_size: 12,
+              min_max_label_color: '#ffffff',
+            },
+          },
+        })}
+        updateWidgetData={vi.fn()}
+        setNumericField={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Arc Angle')).toBeInTheDocument()
+    expect(screen.getByText('Bar Count')).toBeInTheDocument()
+    expect(screen.getByText('Bar Gap')).toBeInTheDocument()
+    expect(screen.getByText('Segmented Bars').closest('button')).toBeDisabled()
+  })
+})
+
 describe('MetricWidgetEditor corner gauge controls', () => {
   test('keeps corner settings in the corner variant and exposes bottom-corner orientation', () => {
     const updateWidgetData = vi.fn()

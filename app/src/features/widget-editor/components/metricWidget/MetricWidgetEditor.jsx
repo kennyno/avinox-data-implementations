@@ -39,6 +39,8 @@ const DISPLAY_SECTION = {
   arc: ArcDisplaySection,
   corner: ArcDisplaySection,
   gt_gauge: ArcDisplaySection,
+  analog_gauge: ArcDisplaySection,
+  led_gauge: ArcDisplaySection,
   lean_angle: LeanAngleDisplaySection,
   g_force: GForceWidgetEditor,
   lap_timer: LapTimerDisplaySection,

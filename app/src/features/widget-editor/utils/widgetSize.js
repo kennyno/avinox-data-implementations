@@ -42,7 +42,8 @@ function buildGaugeSize(data, factor, displayType) {
   const thickness = scaleNumber(data.track_thickness, factor, 1, 100)
   return {
     ...scaleFields(data, factor, GAUGE_SIZE_FIELDS),
-    ...(displayType === 'gt_gauge' ? { tick_length: scaleNumber(data.tick_length, factor, 0, 100) } : {}),
+    ...(displayType === 'gt_gauge' || displayType === 'analog_gauge' ? { tick_length: scaleNumber(data.tick_length, factor, 0, 100) } : {}),
+    ...(displayType === 'analog_gauge' ? { needle_width: scaleNumber(data.needle_width, factor, 1, 100) } : {}),
     track_thickness: thickness,
     track_corner_radius: scaleNumber(data.track_corner_radius, factor, 0, thickness * 0.5),
   }
@@ -100,7 +101,7 @@ export function buildUniformResizeUpdate(widget, size) {
   const factor = (width / data.width + height / data.height) * 0.5
   let content
   if (displayType === 'g_force') content = buildGForceSize(data, factor)
-  else if (['arc', 'corner', 'gt_gauge'].includes(displayType)) content = buildGaugeSize(data, factor, displayType)
+  else if (['arc', 'corner', 'gt_gauge', 'analog_gauge', 'led_gauge'].includes(displayType)) content = buildGaugeSize(data, factor, displayType)
   else throw new Error(`Unsupported inspector size policy: ${displayType}`)
   return {
     width,
